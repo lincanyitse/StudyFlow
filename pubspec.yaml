@@ -1,0 +1,27 @@
+name: studyflow
+description: "离线优先、跨设备 P2P 同步的个人学习计划与知识复习工具"
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  # Flutter 3.47 起，Material 与 Cupertino 从 framework 库拆出。
+  # 空工程模板直接依赖 material_ui；Cupertino 本地化也从 cupertino_ui 取。
+  cupertino_ui: ^1.0.0
+  material_ui: ^1.1.0
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
