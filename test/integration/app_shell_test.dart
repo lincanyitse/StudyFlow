@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(AppSection.settings.pageKey), findsOneWidget);
-    expect(find.text('本机设置会放在这里'), findsOneWidget);
+    expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
   });
 }
 

@@ -59,4 +59,8 @@
 | 2026-12-18 | 亮色 Token 保持文档 05 的原值；若干组合低于 WCAG AA，界面避开这些组合 | text-secondary 在 surface-muted 上约 4.28:1，在 brand-soft 上约 4.10:1；brand 在 brand-soft 上约 4.11:1；danger 作为文字在白底上约 4.40:1；白字在 accent 上约 2.42:1；白字在 danger 上约 4.40:1。暗色板文档没有定义，暂用原型色，accent 与 danger 另取了在暗底上达到 AA 的值 | 色值未改。暗色 Token 标记为临时 |
 | 2026-12-19 | 先实现平台无关的公共层，界面形态按平台分开 | iOS 与 Android 共用界面。Windows 只有设置窗口和右下角托盘菜单。macOS、Linux 的形态还没定。03 §5 和 05 §6 的桌面侧栏要在做桌面壳之前改 | 公共层已实现。界面仍是初始化外壳 |
 | 2026-12-19 | 冻结 D-04 为 sm2-inspired-v1，并记下事件、合并和备份的参考规则 | 初始 ease 2.5，范围 1.3 到 3.0。忘记次日且 ease 减 0.20；困难间隔乘 1.2 且 ease 减 0.15；记得按 1 天、6 天、再乘 ease；轻松在记得的间隔上再乘 1.3 且 ease 加 0.15。撤销完成用 task_reopened 和可选的 correctsEventId。文档按 (updatedAt, updatedByDeviceId) 取较新者，这只是内存参考实现，D-08 仍等 PoC。备份按 07 §9，明文，encrypted 固定为 false，不含应用设置 | 参数和规则已写进代码与测试 |
-| 2026-12-19 | PoC 编号以 10 为准 | 02 §2 和 10 的 POC 编号不一致。后续记录和验收都引用 10 | 02 §2 的编号待对齐 |
+| 2026-12-19 | PoC 编号以 10 为准 | 02 §2 和 10 的 POC 编号不一致。后续记录和验收都引用 10 | 02 §2 已改成 POC-01 到 POC-10 |
+| 2026-12-19 | 本地持久化先用 JSON 快照，不再留给 POC-02 才落盘 | Ditto 之前需要重启后还在的数据。快照是过渡仓储，Ditto 之后作为另一种实现接入。写操作的 Future 在串行落盘后才完成 | 已实现 `FileStudyRepository`。真机强杀仍未验证，POC-02 的通过标准还没满足 |
+| 2026-12-19 | 移动端先做 iOS / Android 共用界面 | 今日、计划、复习、知识库和设置按手机宽度实现。统计仍是占位。Windows 仍是以后的设置窗口加托盘，macOS / Linux 未定 | 界面已接到公共层。五个平台都还没编译 |
+| 2026-12-19 | `path_provider`、`share_plus`、`file_picker` 等开发者模式开启后再加 | 本机 `AllowDevelopmentWithoutDevLicense` 仍不存在，Flutter 为这三个插件创建符号链接时 `flutter pub get` 会失败 | 插件没有加入。备份导出写到数据目录里的 `backups/`，系统文件选择还没有接入 |
+| 2026-12-19 | 不改系统级备份的默认行为 | Android 自动备份和 iOS 设备备份会带走应用数据目录。首期数据是沙盒里的明文文件 | 未设置 `allowBackup=false`。隐私说明需写明这一点 |

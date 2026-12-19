@@ -10,6 +10,11 @@ import 'package:studyflow/features/review/review_page.dart';
 import 'package:studyflow/features/settings/settings_page.dart';
 import 'package:studyflow/features/today/today_page.dart';
 
+String goalDetailPath(String goalId) =>
+    '${AppSection.plans.path}/goals/$goalId';
+
+String get reviewSessionPath => '${AppSection.review.path}/session';
+
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: AppSection.today.path,
@@ -20,14 +25,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
         branches: [
           for (final section in AppSection.values)
-            StatefulShellBranch(
-              routes: [
-                GoRoute(
-                  path: section.path,
-                  builder: (context, state) => _pageFor(section),
-                ),
-              ],
-            ),
+            StatefulShellBranch(routes: [_routeFor(section)]),
         ],
       ),
     ],
@@ -35,6 +33,29 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+GoRoute _routeFor(AppSection section) {
+  return GoRoute(
+    path: section.path,
+    builder: (context, state) => _pageFor(section),
+    routes: switch (section) {
+      AppSection.plans => [
+        GoRoute(
+          path: 'goals/:goalId',
+          builder: (context, state) =>
+              GoalDetailPage(goalId: state.pathParameters['goalId']!),
+        ),
+      ],
+      AppSection.review => [
+        GoRoute(
+          path: 'session',
+          builder: (context, state) => const ReviewSessionPage(),
+        ),
+      ],
+      _ => const <RouteBase>[],
+    },
+  );
+}
 
 Widget _pageFor(AppSection section) {
   return switch (section) {

@@ -36,6 +36,7 @@ final class WeekStudy {
 final class GoalProgress {
   const GoalProgress({
     required this.goalId,
+    required this.title,
     required this.weeklyMinutes,
     required this.totalMinutes,
     required this.openTasks,
@@ -43,6 +44,7 @@ final class GoalProgress {
   });
 
   final String goalId;
+  final String title;
   final int weeklyMinutes;
   final int totalMinutes;
   final int openTasks;
@@ -127,6 +129,7 @@ GoalProgress projectGoal({
   );
   return GoalProgress(
     goalId: goal.id,
+    title: goal.title,
     weeklyMinutes: week.totalMinutes,
     totalMinutes: totalMinutes,
     openTasks: openTasks,

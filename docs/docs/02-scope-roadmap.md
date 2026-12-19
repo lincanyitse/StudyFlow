@@ -11,14 +11,18 @@
 
 ## 2. Phase 0 PoC 拆分
 
-- POC-01：Flutter 五平台工程与 Ditto 初始化。
-- POC-02：本地写入、退出重启、离线读取。
-- POC-03：Android ↔ Windows 双向 P2P 同步。
-- POC-04：iOS ↔ Android、Windows ↔ Linux 同步路径。
-- POC-05：双端同时编辑、删除、重复事件和冲突收敛。
-- POC-06：通知能力矩阵：Android、iOS、Windows、macOS、Linux。
-- POC-07：备份、恢复、版本迁移。
-- POC-08：Ditto P2P 授权和发布条款确认。
+编号与 [10 · PoC 与验收计划](10-poc-acceptance.md) 一致。
+
+- POC-01：五平台 SDK 构建。
+- POC-02：本地持久化。过渡实现是本机 JSON 快照，真机强杀后的验收仍属于这项 PoC。
+- POC-03：Android ↔ Windows P2P。
+- POC-04：Android ↔ iOS P2P。
+- POC-05：Windows ↔ Linux P2P。
+- POC-06：并发冲突。
+- POC-07：删除传播。
+- POC-08：通知矩阵。
+- POC-09：备份恢复。
+- POC-10：授权。
 
 ## 3. MVP 范围（P0）
 

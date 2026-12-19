@@ -21,6 +21,9 @@ void main() {
   for (final (prefix, allowedDir) in const [
     ('package:ditto_live/', 'lib/data/ditto/'),
     ('package:flutter_local_notifications/', 'lib/platform/notifications/'),
+    ('package:path_provider/', 'lib/app/bootstrap/'),
+    ('package:share_plus/', 'lib/platform/backup/'),
+    ('package:file_picker/', 'lib/platform/backup/'),
   ]) {
     test('$prefix stays inside $allowedDir', () {
       final offenders = [

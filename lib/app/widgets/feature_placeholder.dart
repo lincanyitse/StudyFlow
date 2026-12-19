@@ -25,30 +25,29 @@ class FeaturePlaceholder extends StatelessWidget {
         constraints: const BoxConstraints(
           maxWidth: StudyFlowTokens.contentMaxWidth,
         ),
-        child: ListView(
+        child: Padding(
           padding: const EdgeInsets.all(StudyFlowTokens.space16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(StudyFlowTokens.space24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: textTheme.titleMedium),
-                    const SizedBox(height: StudyFlowTokens.space8),
-                    Text(
-                      reason,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: colors.textSecondary,
-                      ),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(StudyFlowTokens.space24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: textTheme.titleMedium),
+                  const SizedBox(height: StudyFlowTokens.space8),
+                  Text(
+                    reason,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colors.textSecondary,
                     ),
-                    const SizedBox(height: StudyFlowTokens.space16),
-                    Text(nextStep, style: textTheme.bodyMedium),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: StudyFlowTokens.space16),
+                  Text(nextStep, style: textTheme.bodyMedium),
+                ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

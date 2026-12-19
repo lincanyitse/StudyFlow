@@ -31,7 +31,7 @@ class AppShell extends ConsumerWidget {
             Expanded(
               child: Column(
                 children: [
-                  _Header(section: section),
+                  _Header(section: section, layout: layout),
                   Expanded(child: navigationShell),
                 ],
               ),
@@ -51,14 +51,31 @@ class AppShell extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.section});
+  const _Header({required this.section, required this.layout});
 
   final AppSection section;
+  final StudyFlowLayout layout;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.studyColors;
     final status = ref.watch(syncStatusProvider);
+    final mobile = layout == StudyFlowLayout.mobile;
+    final title = Text(
+      section.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: SyncStatusChip(key: AppSection.syncStatusKey, status: status),
+        ),
+        const ThemeModeButton(),
+      ],
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -69,26 +86,18 @@ class _Header extends ConsumerWidget {
           horizontal: StudyFlowTokens.space16,
           vertical: StudyFlowTokens.space12,
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                section.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.headlineMedium,
+        child: mobile
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [title, actions],
+              )
+            : Row(
+                children: [
+                  Expanded(child: title),
+                  const SizedBox(width: StudyFlowTokens.space12),
+                  actions,
+                ],
               ),
-            ),
-            const SizedBox(width: StudyFlowTokens.space12),
-            Flexible(
-              child: SyncStatusChip(
-                key: AppSection.syncStatusKey,
-                status: status,
-              ),
-            ),
-            const ThemeModeButton(),
-          ],
-        ),
       ),
     );
   }

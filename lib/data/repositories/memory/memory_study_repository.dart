@@ -18,9 +18,14 @@ final class MemoryStudyRepository implements StudyRepository {
   final Map<String, ReminderRule> _rules = {};
   final StreamController<StudySnapshot> _updates =
       StreamController<StudySnapshot>.broadcast();
+  StudySnapshot? _cached;
 
   @override
   StudySnapshot read() {
+    final cached = _cached;
+    if (cached != null) {
+      return cached;
+    }
     final goals = _goals.values.toList()..sort((a, b) => a.id.compareTo(b.id));
     final tasks = _tasks.values.toList()..sort((a, b) => a.id.compareTo(b.id));
     final cards = _cards.values.toList()..sort((a, b) => a.id.compareTo(b.id));
@@ -28,7 +33,7 @@ final class MemoryStudyRepository implements StudyRepository {
     final studyEvents = _studyEvents.values.toList()..sort(compareStudyEvents);
     final reviewEvents = _reviewEvents.values.toList()
       ..sort(compareReviewEvents);
-    return StudySnapshot(
+    return _cached = StudySnapshot(
       goals: goals,
       tasks: tasks,
       studyEvents: studyEvents,
@@ -146,6 +151,7 @@ final class MemoryStudyRepository implements StudyRepository {
   }
 
   void _emit() {
+    _cached = null;
     if (!_updates.isClosed) {
       _updates.add(read());
     }

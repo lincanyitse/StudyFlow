@@ -132,22 +132,29 @@ final class StudyTask {
 
   StudyTask copyWith({
     String? goalId,
+    bool clearGoalId = false,
     String? title,
     LocalDate? plannedDate,
     int? estimatedMinutes,
+    bool clearEstimatedMinutes = false,
     TaskPriority? priority,
     String? reminderRuleId,
+    bool clearReminderRuleId = false,
     Audit? audit,
   }) {
     return StudyTask(
       id: id,
       schemaVersion: schemaVersion,
-      goalId: goalId ?? this.goalId,
+      goalId: clearGoalId ? null : goalId ?? this.goalId,
       title: title ?? this.title,
       plannedDate: plannedDate ?? this.plannedDate,
-      estimatedMinutes: estimatedMinutes ?? this.estimatedMinutes,
+      estimatedMinutes: clearEstimatedMinutes
+          ? null
+          : estimatedMinutes ?? this.estimatedMinutes,
       priority: priority ?? this.priority,
-      reminderRuleId: reminderRuleId ?? this.reminderRuleId,
+      reminderRuleId: clearReminderRuleId
+          ? null
+          : reminderRuleId ?? this.reminderRuleId,
       audit: audit ?? this.audit,
     );
   }

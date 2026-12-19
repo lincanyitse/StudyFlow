@@ -307,6 +307,238 @@ final class StudyActions {
     return Success(rule);
   }
 
+  Future<Result<LearningGoal, StudyFailure>> updateGoal({
+    required String id,
+    String? title,
+    String? description,
+    GoalStatus? status,
+    LocalDate? startDate,
+    LocalDate? targetDate,
+    int? weeklyTargetMinutes,
+  }) {
+    final trimmed = title?.trim();
+    if (trimmed != null && trimmed.isEmpty) {
+      return Future.value(const Failure(StudyFailure.emptyTitle));
+    }
+    if (weeklyTargetMinutes != null && weeklyTargetMinutes < 0) {
+      return Future.value(const Failure(StudyFailure.negativeNumber));
+    }
+    return _updateGoal(
+      id,
+      (goal) => goal.copyWith(
+        title: trimmed,
+        description: description?.trim(),
+        status: status,
+        startDate: startDate,
+        targetDate: targetDate,
+        weeklyTargetMinutes: weeklyTargetMinutes,
+      ),
+    );
+  }
+
+  Future<Result<LearningGoal, StudyFailure>> restoreGoal(String id) {
+    return updateGoal(id: id, status: GoalStatus.active);
+  }
+
+  Future<Result<StudyTask, StudyFailure>> updateTask({
+    required String id,
+    String? title,
+    String? goalId,
+    LocalDate? plannedDate,
+    int? estimatedMinutes,
+    bool clearEstimatedMinutes = false,
+    TaskPriority? priority,
+  }) async {
+    final trimmed = title?.trim();
+    if (trimmed != null && trimmed.isEmpty) {
+      return const Failure(StudyFailure.emptyTitle);
+    }
+    if (estimatedMinutes != null && estimatedMinutes < 0) {
+      return const Failure(StudyFailure.negativeNumber);
+    }
+    final snapshot = repository.read();
+    final task = _visibleTask(snapshot, id);
+    if (task == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    if (goalId != null && _visibleGoal(snapshot, goalId) == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    final updated = task.copyWith(
+      title: trimmed,
+      goalId: goalId,
+      plannedDate: plannedDate,
+      estimatedMinutes: estimatedMinutes,
+      clearEstimatedMinutes: clearEstimatedMinutes,
+      priority: priority,
+      audit: task.audit.revised(updatedAt: clock.now(), deviceId: deviceId),
+    );
+    await repository.saveTask(updated);
+    return Success(updated);
+  }
+
+  Future<Result<StudyTask, StudyFailure>> deleteTask(String id) async {
+    final task = _visibleTask(repository.read(), id);
+    if (task == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    final now = clock.now();
+    final updated = task.copyWith(
+      audit: task.audit.revised(
+        updatedAt: now,
+        deviceId: deviceId,
+        deletedAt: now,
+      ),
+    );
+    await repository.saveTask(updated);
+    return Success(updated);
+  }
+
+  Future<Result<StudyTask, StudyFailure>> setTaskReminder({
+    required String taskId,
+    required LocalTime timeOfDay,
+    required ReminderRepeat repeat,
+    List<int> daysOfWeek = const [],
+    LocalDate? onDate,
+  }) async {
+    final snapshot = repository.read();
+    final task = _visibleTask(snapshot, taskId);
+    if (task == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    final now = clock.now();
+    final existing = snapshot.reminderRules.firstWhereOrNull(
+      (rule) => rule.id == task.reminderRuleId && !rule.isDeleted,
+    );
+    if (existing != null) {
+      final revised = switch (ReminderRule.create(
+        id: existing.id,
+        schemaVersion: existing.schemaVersion,
+        taskId: existing.taskId,
+        goalId: existing.goalId,
+        timeOfDay: timeOfDay,
+        repeat: repeat,
+        daysOfWeek: daysOfWeek,
+        onDate: onDate,
+        timezone: existing.timezone,
+        enabled: existing.enabled,
+        audit: existing.audit.revised(updatedAt: now, deviceId: deviceId),
+      )) {
+        Success(:final value) => value,
+        Failure() => null,
+      };
+      if (revised == null) {
+        return const Failure(StudyFailure.invalidSchedule);
+      }
+      await repository.saveRule(revised);
+      return Success(task);
+    }
+    final created = await createReminder(
+      taskId: taskId,
+      timeOfDay: timeOfDay,
+      repeat: repeat,
+      daysOfWeek: daysOfWeek,
+      onDate: onDate,
+    );
+    if (created is Failure<ReminderRule, StudyFailure>) {
+      return Failure(created.error);
+    }
+    final rule = (created as Success<ReminderRule, StudyFailure>).value;
+    final linked = task.copyWith(
+      reminderRuleId: rule.id,
+      audit: task.audit.revised(updatedAt: now, deviceId: deviceId),
+    );
+    await repository.saveTask(linked);
+    return Success(linked);
+  }
+
+  Future<Result<StudyTask, StudyFailure>> clearTaskReminder(
+    String taskId,
+  ) async {
+    final snapshot = repository.read();
+    final task = _visibleTask(snapshot, taskId);
+    if (task == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    final now = clock.now();
+    final existing = snapshot.reminderRules.firstWhereOrNull(
+      (rule) => rule.id == task.reminderRuleId && !rule.isDeleted,
+    );
+    if (existing != null) {
+      await repository.saveRule(
+        existing.copyWith(
+          audit: existing.audit.revised(
+            updatedAt: now,
+            deviceId: deviceId,
+            deletedAt: now,
+          ),
+        ),
+      );
+    }
+    final updated = task.copyWith(
+      clearReminderRuleId: true,
+      audit: task.audit.revised(updatedAt: now, deviceId: deviceId),
+    );
+    await repository.saveTask(updated);
+    return Success(updated);
+  }
+
+  Future<Result<Flashcard, StudyFailure>> updateCard({
+    required String id,
+    String? front,
+    String? back,
+    String? goalId,
+    List<String>? tags,
+  }) async {
+    final question = front?.trim();
+    final answer = back?.trim();
+    if ((question != null && question.isEmpty) ||
+        (answer != null && answer.isEmpty)) {
+      return const Failure(StudyFailure.emptyCard);
+    }
+    final snapshot = repository.read();
+    final card = snapshot.cards.firstWhereOrNull(
+      (item) => item.id == id && !item.isDeleted,
+    );
+    if (card == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    if (goalId != null && _visibleGoal(snapshot, goalId) == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    final updated = card.copyWith(
+      front: question,
+      back: answer,
+      goalId: goalId,
+      tags: tags,
+      audit: card.audit.revised(updatedAt: clock.now(), deviceId: deviceId),
+    );
+    await repository.saveCard(updated);
+    return Success(updated);
+  }
+
+  Future<Result<Flashcard, StudyFailure>> archiveCard(String id) {
+    return _updateCard(id, (card) => card.copyWith(archived: true));
+  }
+
+  Future<Result<Flashcard, StudyFailure>> restoreCard(String id) {
+    return _updateCard(id, (card) => card.copyWith(archived: false));
+  }
+
+  Future<Result<Flashcard, StudyFailure>> deleteCard(String id) async {
+    final now = clock.now();
+    return _updateCard(
+      id,
+      (card) => card.copyWith(
+        audit: card.audit.revised(
+          updatedAt: now,
+          deviceId: deviceId,
+          deletedAt: now,
+        ),
+      ),
+    );
+  }
+
   Future<Result<void, StudyFailure>> clearLocalData({
     required bool confirmed,
   }) async {
@@ -315,6 +547,16 @@ final class StudyActions {
     }
     await repository.clear();
     return const Success(null);
+  }
+
+  Future<Result<Uint8List, StudyFailure>> exportBackup() async {
+    return Success(
+      backups.export(
+        snapshot: repository.read(),
+        createdAt: clock.now(),
+        deviceId: deviceId,
+      ),
+    );
   }
 
   Future<Result<RestorePreview, StudyFailure>> inspectBackup(
@@ -330,7 +572,7 @@ final class StudyActions {
   Future<Result<void, StudyFailure>> restoreBackup({
     required Uint8List bytes,
     required bool confirmed,
-    required void Function(Uint8List currentBackup) saveCurrent,
+    required Future<void> Function(Uint8List currentBackup) saveCurrent,
   }) async {
     if (!confirmed) {
       return const Failure(StudyFailure.confirmationRequired);
@@ -339,7 +581,7 @@ final class StudyActions {
     if (decoded is Failure<StudySnapshot, String>) {
       return const Failure(StudyFailure.invalidBackup);
     }
-    saveCurrent(
+    await saveCurrent(
       backups.export(
         snapshot: repository.read(),
         createdAt: clock.now(),
@@ -350,6 +592,31 @@ final class StudyActions {
       (decoded as Success<StudySnapshot, String>).value,
     );
     return const Success(null);
+  }
+
+  Future<Result<Flashcard, StudyFailure>> _updateCard(
+    String id,
+    Flashcard Function(Flashcard card) change,
+  ) async {
+    final existing = repository.read().cards.firstWhereOrNull(
+      (card) => card.id == id,
+    );
+    if (existing == null) {
+      return const Failure(StudyFailure.notFound);
+    }
+    if (existing.isDeleted) {
+      return const Failure(StudyFailure.deleted);
+    }
+    final changed = change(existing);
+    final updated = changed.copyWith(
+      audit: existing.audit.revised(
+        updatedAt: clock.now(),
+        deviceId: deviceId,
+        deletedAt: changed.audit.deletedAt,
+      ),
+    );
+    await repository.saveCard(updated);
+    return Success(updated);
   }
 
   Future<Result<LearningGoal, StudyFailure>> _updateGoal(

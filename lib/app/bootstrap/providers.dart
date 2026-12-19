@@ -1,18 +1,64 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studyflow/application/services/backup_file_gateway.dart';
 import 'package:studyflow/application/services/sync_controller.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 import 'package:studyflow/application/use_cases/study_actions.dart';
 import 'package:studyflow/core/ids/id_generator.dart';
 import 'package:studyflow/core/time/clock.dart';
+import 'package:studyflow/core/time/local_date.dart';
 import 'package:studyflow/core/time/zone_id.dart';
+import 'package:studyflow/data/repositories/file_study_repository.dart';
+import 'package:studyflow/data/repositories/local_settings.dart';
+import 'package:studyflow/data/repositories/local_settings_store.dart';
 import 'package:studyflow/data/repositories/memory/memory_study_repository.dart';
 import 'package:studyflow/data/repositories/study_repository.dart';
+import 'package:studyflow/data/repositories/study_snapshot.dart';
 
 final clockProvider = Provider<Clock>((ref) => const SystemClock());
 
 final idGeneratorProvider = Provider<IdGenerator>((ref) => UuidV7Generator());
 
-final deviceIdProvider = Provider<String>((ref) => 'local-device');
+final localSettingsProvider =
+    NotifierProvider<LocalSettingsController, LocalSettings>(
+      LocalSettingsController.new,
+    );
+
+class LocalSettingsController extends Notifier<LocalSettings> {
+  LocalSettingsController({
+    LocalSettingsStore? store,
+    LocalSettings initial = const LocalSettings(deviceId: 'local-device'),
+  }) : this._(store, initial);
+
+  LocalSettingsController._(this._store, this._initial);
+
+  final LocalSettingsStore? _store;
+  final LocalSettings _initial;
+
+  @override
+  LocalSettings build() => _initial;
+  void setTheme(ThemePreference theme) {
+    if (theme == state.theme) {
+      return;
+    }
+    state = state.copyWith(theme: theme);
+    _store?.save(state);
+  }
+
+  void setRemindersEnabled(bool enabled) {
+    if (enabled == state.remindersEnabled) {
+      return;
+    }
+    state = state.copyWith(remindersEnabled: enabled);
+    _store?.save(state);
+  }
+}
+
+final deviceIdProvider = Provider<String>(
+  (ref) => ref.watch(localSettingsProvider).deviceId,
+);
 
 final zoneIdProvider = Provider<ZoneId>((ref) => ZoneId('Asia/Shanghai'));
 
@@ -21,6 +67,10 @@ final studyRepositoryProvider = Provider<StudyRepository>((ref) {
   ref.onDispose(repository.dispose);
   return repository;
 });
+
+final durableStorageProvider = Provider<bool>(
+  (ref) => ref.watch(studyRepositoryProvider) is FileStudyRepository,
+);
 
 final studyActionsProvider = Provider<StudyActions>((ref) {
   return StudyActions(
@@ -42,3 +92,50 @@ final syncControllerProvider = Provider<SyncController>(
 final syncStatusProvider = Provider<SyncStatus>(
   (ref) => SyncStatus.localHealthy,
 );
+
+final backupGatewayProvider = Provider<BackupFileGateway>(
+  (ref) => MemoryBackupFileGateway(),
+);
+
+final backupVaultProvider = Provider<BackupVault>((ref) => MemoryBackupVault());
+
+/// Device-local reminder switch. Saving a rule does not schedule a notification.
+final remindersEnabledProvider = Provider<bool>(
+  (ref) => ref.watch(localSettingsProvider).remindersEnabled,
+);
+
+final studySnapshotProvider = StreamProvider<StudySnapshot>((ref) {
+  return ref.watch(studyRepositoryProvider).watch();
+});
+
+/// Refreshes every minute and whenever the app returns to the foreground,
+/// so "today" does not stay on yesterday.
+final nowProvider = NotifierProvider<NowController, DateTime>(
+  NowController.new,
+);
+
+/// Only notifies dependents when the local calendar date actually changes.
+final todayProvider = Provider<LocalDate>((ref) {
+  return ref.watch(zoneIdProvider).localDate(ref.watch(nowProvider));
+});
+
+class NowController extends Notifier<DateTime> {
+  Timer? _timer;
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  DateTime build() {
+    final clock = ref.watch(clockProvider);
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      state = clock.now();
+    });
+    _lifecycle = AppLifecycleListener(
+      onResume: () => state = ref.read(clockProvider).now(),
+    );
+    ref.onDispose(() {
+      _timer?.cancel();
+      _lifecycle?.dispose();
+    });
+    return clock.now();
+  }
+}

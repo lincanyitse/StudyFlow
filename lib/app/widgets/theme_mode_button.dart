@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studyflow/app/bootstrap/providers.dart';
 import 'package:studyflow/app/theme/theme_mode_controller.dart';
 
 /// Switches among light, dark, and system appearance.
@@ -11,7 +12,11 @@ class ThemeModeButton extends ConsumerWidget {
     final current = ref.watch(themeModeProvider);
     return PopupMenuButton<ThemeMode>(
       tooltip: '外观',
-      onSelected: ref.read(themeModeProvider.notifier).update,
+      onSelected: (mode) {
+        ref
+            .read(localSettingsProvider.notifier)
+            .setTheme(themePreferenceOf(mode));
+      },
       itemBuilder: (context) {
         return [
           for (final (mode, label) in const [
