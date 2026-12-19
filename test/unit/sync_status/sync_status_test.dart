@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyflow/app/bootstrap/providers.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 
 void main() {

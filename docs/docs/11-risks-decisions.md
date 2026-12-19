@@ -14,6 +14,8 @@
 | R-08 | 用户丢失设备且没有其他副本 | 数据永久丢失 | 提供本地备份与导出，提醒用户保存备份 | 产品风险 |
 | R-09 | 五个平台 QA 成本偏高 | 迭代速度下降 | 先定义支持平台与设备矩阵，关键组合优先 | 项目风险 |
 | R-10 | 通知跨设备同步导致多个设备同时响铃 | 提醒打扰 | 每设备独立提醒开关与设备级偏好 | 设计已规避 |
+| R-11 | Ditto 离线授权令牌通常只发给有生产协议的客户，Shared Key 无法撤销单个设备 | 无云端 P2P 可能不可用，也和 FR-045、D-03 冲突 | 先取得书面授权；公共层不依赖 Ditto，授权失败时可以改走备份或自研同步 | 待确认 |
+| R-12 | Flutter 3.50 的 Android 模板版本高于 Ditto 文档支持的组合，且 macOS 只支持 ARM64 | POC-01 构建可能失败或只覆盖部分设备 | PoC 时核对 Gradle/Kotlin/NDK，并按 ARM64 验收 macOS | 待验证 |
 
 ## 2. 待决策清单
 
@@ -55,3 +57,6 @@
 | 2026-12-18 | 初始化工程基线：Flutter 3.50.3 / Dart 3.14.3，包名 studyflow，应用 ID `com.example.studyflow` | 与技术基线一致。应用 ID 只是占位，随 D-01 在对外发布前替换。Flutter 3.47 起 `package:flutter/material.dart` 已弃用，Material 改用 material_ui 1.14，Cupertino 本地化改用 cupertino_ui | 已生成五平台工程。本机只验证了 format、analyze、test |
 | 2026-12-18 | 本次不引入 ditto_live 与 flutter_local_notifications | R-01 授权尚未书面确认，D-02 要等 PoC。分层测试已限制二者的 import 位置。R-03 补充观察：pub.dev 上 ditto_live 5.3.0 已列出五个平台，但许可证显示 unknown，仍以实际构建和书面授权为准 | 留给 POC-01 与 POC-08 |
 | 2026-12-18 | 亮色 Token 保持文档 05 的原值；若干组合低于 WCAG AA，界面避开这些组合 | text-secondary 在 surface-muted 上约 4.28:1，在 brand-soft 上约 4.10:1；brand 在 brand-soft 上约 4.11:1；danger 作为文字在白底上约 4.40:1；白字在 accent 上约 2.42:1；白字在 danger 上约 4.40:1。暗色板文档没有定义，暂用原型色，accent 与 danger 另取了在暗底上达到 AA 的值 | 色值未改。暗色 Token 标记为临时 |
+| 2026-12-19 | 先实现平台无关的公共层，界面形态按平台分开 | iOS 与 Android 共用界面。Windows 只有设置窗口和右下角托盘菜单。macOS、Linux 的形态还没定。03 §5 和 05 §6 的桌面侧栏要在做桌面壳之前改 | 公共层已实现。界面仍是初始化外壳 |
+| 2026-12-19 | 冻结 D-04 为 sm2-inspired-v1，并记下事件、合并和备份的参考规则 | 初始 ease 2.5，范围 1.3 到 3.0。忘记次日且 ease 减 0.20；困难间隔乘 1.2 且 ease 减 0.15；记得按 1 天、6 天、再乘 ease；轻松在记得的间隔上再乘 1.3 且 ease 加 0.15。撤销完成用 task_reopened 和可选的 correctsEventId。文档按 (updatedAt, updatedByDeviceId) 取较新者，这只是内存参考实现，D-08 仍等 PoC。备份按 07 §9，明文，encrypted 固定为 false，不含应用设置 | 参数和规则已写进代码与测试 |
+| 2026-12-19 | PoC 编号以 10 为准 | 02 §2 和 10 的 POC 编号不一致。后续记录和验收都引用 10 | 02 §2 的编号待对齐 |

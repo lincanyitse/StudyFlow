@@ -29,7 +29,12 @@ void main() {
       ];
       expect(
         offenders,
-        everyElement(startsWith(allowedDir)),
+        everyElement(
+          predicate<String>(
+            (path) => _isUnder(path, allowedDir.replaceAll(RegExp(r'/$'), '')),
+            'is under $allowedDir',
+          ),
+        ),
         reason: offenders.join(', '),
       );
     });
@@ -38,11 +43,23 @@ void main() {
   test('domain does not import Flutter UI', () {
     final offenders = [
       for (final source in sources)
-        if (source.path.startsWith('lib/domain/') &&
+        if (_isUnder(source.path, 'lib/domain') &&
             source.imports.any(_isFlutterUi))
           source.path,
     ];
     expect(offenders, isEmpty, reason: offenders.join(', '));
+  });
+
+  test('pure layers stay free of UI, routing, and app shells', () {
+    const roots = ['lib/core', 'lib/domain', 'lib/application', 'lib/data'];
+    final offenders = [
+      for (final source in sources)
+        if (roots.any((root) => _isUnder(source.path, root)) &&
+            !_isUnder(source.path, 'lib/data/ditto') &&
+            source.imports.any(_isShellDependency))
+          '${source.path} -> ${source.imports.where(_isShellDependency).join(', ')}',
+    ];
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 
   test('layer directories reserved by the architecture exist', () {
@@ -57,12 +74,28 @@ void main() {
   });
 }
 
+bool _isUnder(String path, String directory) {
+  final normalized = path.replaceAll('\\', '/');
+  final dir = directory.replaceAll('\\', '/').replaceAll(RegExp(r'/$'), '');
+  return normalized.contains('/$dir/') || normalized.endsWith('/$dir');
+}
+
 bool _isFlutterUi(String uri) {
   return uri == 'dart:ui' ||
       uri.startsWith('dart:ui/') ||
       uri.startsWith('package:flutter/') ||
       uri.startsWith('package:material_ui/') ||
       uri.startsWith('package:cupertino_ui/');
+}
+
+bool _isShellDependency(String uri) {
+  return _isFlutterUi(uri) ||
+      uri.startsWith('package:flutter_riverpod/') ||
+      uri.startsWith('package:riverpod/') ||
+      uri.startsWith('package:go_router/') ||
+      uri.startsWith('package:studyflow/app/') ||
+      uri.startsWith('package:studyflow/features/') ||
+      uri.startsWith('package:studyflow/platform/');
 }
 
 final _importPattern = RegExp(

@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:studyflow/app/bootstrap/providers.dart';
 import 'package:studyflow/app/shell/app_section.dart';
 import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/widgets/sync_status_chip.dart';
 import 'package:studyflow/app/widgets/theme_mode_button.dart';
-import 'package:studyflow/application/services/sync_status.dart';
 
 /// Adaptive frame: sidebar at tablet and desktop, bottom bar on a phone.
 class AppShell extends ConsumerWidget {

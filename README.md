@@ -16,7 +16,7 @@
 | 应用 ID | `com.example.studyflow`（占位，发布前随项目命名替换） |
 | 平台工程 | Android、iOS、Windows、macOS、Linux。没有 Web |
 
-这次初始化没有引入 `ditto_live` 和 `flutter_local_notifications`，也没有实现目标、任务、卡片或同步。界面是可运行的外壳：自适应导航、浅色 / 深色 / 跟随系统，以及一个固定的「本机运行正常」状态。
+这次没有引入 `ditto_live` 和 `flutter_local_notifications`。目标、任务、卡片、复习、提醒计划和备份已经可以在内存里运行，重启后数据会丢失。界面仍是初始化外壳：自适应导航、浅色 / 深色 / 跟随系统，以及一个固定的「本机运行正常」状态。
 
 ## 本机命令
 
@@ -46,26 +46,26 @@ flutter test
 
 ```text
 lib/
-├── app/            启动、路由、主题、外壳
-├── application/    用例与应用服务。现在只有同步状态
-├── core/           预留：结果、时间、ID、平台能力
-├── data/           预留。Ditto 只能进入 data/ditto
-├── domain/         预留。不得依赖 Flutter UI
-├── features/       今日、计划、复习、知识库、统计、设置
+├── app/            启动、路由、主题、外壳、依赖注入
+├── application/    用例、读模型、提醒计划、同步接缝
+├── core/           结果、时间、ID、JSON、平台能力表
+├── data/           仓储、内存实现、投影、备份。Ditto 只能进入 data/ditto
+├── domain/         实体、复习算法。不依赖 Flutter
+├── features/       今日、计划、复习、知识库、统计、设置（仍是占位页）
 └── platform/       预留。通知插件只能进入 platform/notifications
 ```
 
-带 `.gitkeep` 的目录是架构预留，还没有实现。
+带 `.gitkeep` 的目录还没有实现，主要是 Ditto 适配器和系统通知适配器。
 
 ## 分层约束
 
-测试 `test/unit/architecture/layer_boundaries_test.dart` 固定了三条边界：
+测试 `test/unit/architecture/layer_boundaries_test.dart` 固定这些边界：
 
 - `package:ditto_live/` 只能出现在 `lib/data/ditto/`。
 - `package:flutter_local_notifications/` 只能出现在 `lib/platform/notifications/`。
-- `lib/domain/` 不能 import `package:flutter/`、`package:material_ui/`、`package:cupertino_ui/` 或 `dart:ui`。
+- `lib/core/`、`lib/domain/`、`lib/application/`、`lib/data/`（`data/ditto` 除外）不能依赖 Flutter、Riverpod、go_router、`lib/app`、`lib/features` 或 `lib/platform`。
 
-页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取。
+页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取。学习数据目前只在内存里，重启后会丢失。
 
 ## 平台验证
 
@@ -81,4 +81,4 @@ lib/
 
 ## 这次明确不做
 
-Ditto 初始化、通知插件、领域实体、仓储、复习算法、备份导出、应用图标、CI，以及 Web。
+Ditto 初始化、通知插件、磁盘持久化、托盘和桌面壳、应用图标、CI，以及 Web。学习记录目前只保存在内存里。
