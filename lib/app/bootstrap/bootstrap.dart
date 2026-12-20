@@ -207,6 +207,11 @@ Future<BootstrapResult> openStudyStorage(Directory directory) async {
       directory: directory,
     );
   } on SnapshotStoreException catch (error) {
+    try {
+      await settingsFuture;
+    } catch (_) {
+      // Surface the snapshot failure; settings I/O has still settled.
+    }
     return BootstrapStorageFailure(
       failure: error.failure,
       recovery: store,
