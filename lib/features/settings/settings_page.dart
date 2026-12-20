@@ -10,6 +10,7 @@ import 'package:studyflow/app/theme/theme_mode_controller.dart';
 import 'package:studyflow/app/widgets/confirm_dialog.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 import 'package:studyflow/core/result/result.dart';
+import 'package:studyflow/core/time/zone_id.dart';
 import 'package:studyflow/data/backup/backup_archive.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -39,8 +40,9 @@ class SettingsPage extends ConsumerWidget {
             ref.read(localSettingsProvider.notifier).setRemindersEnabled(value);
           },
           title: const Text('提醒总开关'),
-          subtitle: const Text('提醒规则可以保存。系统定时通知还没有接入，关闭应用后不会响铃。'),
+          subtitle: const Text('应用运行时会弹出提醒；系统定时通知尚未接入，关闭应用后不会响铃。'),
         ),
+        _UpcomingReminders(enabled: reminders),
         const SizedBox(height: StudyFlowTokens.space24),
         Text('外观', style: textTheme.titleMedium),
         const SizedBox(height: StudyFlowTokens.space8),
@@ -213,4 +215,53 @@ class SettingsPage extends ConsumerWidget {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
+}
+
+class _UpcomingReminders extends ConsumerWidget {
+  const _UpcomingReminders({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final textTheme = Theme.of(context).textTheme;
+    if (!enabled) {
+      return const SizedBox.shrink();
+    }
+    final upcoming = ref.watch(upcomingRemindersProvider).take(5).toList();
+    final tasks = {
+      for (final task in ref.watch(studyRepositoryProvider).read().tasks)
+        task.id: task,
+    };
+    final zone = ref.watch(zoneIdProvider);
+    if (upcoming.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: StudyFlowTokens.space8),
+        child: Text('未来 14 天暂无提醒，可在编辑任务时填写提醒时间。', style: textTheme.bodySmall),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: StudyFlowTokens.space8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('即将到来的提醒', style: textTheme.bodySmall),
+          for (final item in upcoming)
+            ListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.alarm, size: 18),
+              title: Text(tasks[item.taskId]?.title ?? '学习计划'),
+              subtitle: Text(_formatReminderTime(zone, item.at)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatReminderTime(ZoneId zone, DateTime instant) {
+  final wall = zone.wallTime(instant);
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(wall.month)}-${two(wall.day)} ${two(wall.hour)}:${two(wall.minute)}';
 }

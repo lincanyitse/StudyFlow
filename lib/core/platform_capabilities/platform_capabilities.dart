@@ -56,4 +56,14 @@ final class PlatformCapabilities {
     supportsRepeatingNotifications: false,
     pendingNotificationLimit: null,
   );
+
+  static PlatformCapabilities forOperatingSystem(String name) {
+    return switch (name) {
+      'android' => android,
+      'ios' => ios,
+      'macos' => macos,
+      'windows' => windows,
+      _ => linux,
+    };
+  }
 }

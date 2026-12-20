@@ -17,6 +17,9 @@ abstract interface class ReminderScheduler {
 
   Future<void> rebuildSchedule(List<ReminderRule> rules);
 
+  /// Fires when a scheduled occurrence becomes due (or is tapped by the user).
+  Stream<ReminderOccurrence> get fires;
+
   Future<void> dispose();
 }
 
@@ -36,9 +39,11 @@ final class InProcessReminderScheduler implements ReminderScheduler {
   final StreamController<ReminderOccurrence> _fires =
       StreamController<ReminderOccurrence>.broadcast();
   Timer? _timer;
+  var _disposed = false;
   PermissionState _permission = PermissionState.unknown;
   DeviceReminderState _device = const DeviceReminderState();
 
+  @override
   Stream<ReminderOccurrence> get fires => _fires.stream;
 
   DeviceReminderState get deviceState => _device;
@@ -83,6 +88,10 @@ final class InProcessReminderScheduler implements ReminderScheduler {
 
   @override
   Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
     _timer?.cancel();
     await _fires.close();
   }

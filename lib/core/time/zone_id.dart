@@ -83,13 +83,14 @@ final class ZoneId {
     throw StateError('无法把 $date $time 解析到 $id');
   }
 
-  LocalDate localDate(DateTime instant) {
+  DateTime wallTime(DateTime instant) {
     final utc = instant.toUtc().millisecondsSinceEpoch;
     final offset = location.timeZone(utc).offset.inMilliseconds;
-    final local = DateTime.fromMillisecondsSinceEpoch(
-      utc + offset,
-      isUtc: true,
-    );
+    return DateTime.fromMillisecondsSinceEpoch(utc + offset, isUtc: true);
+  }
+
+  LocalDate localDate(DateTime instant) {
+    final local = wallTime(instant);
     return LocalDate(local.year, local.month, local.day);
   }
 

@@ -107,6 +107,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(AppSection.syncStatusKey), findsOneWidget);
     expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(AppSection.plans.navKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本周'));
+    await tester.pumpAndSettle();
+    expect(find.text('本周安排'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('plans week view and in-app reminder banner work', (
+    tester,
+  ) async {
+    final clock = FixedClock(DateTime.utc(2026, 12, 20, 1, 59, 30));
+    await _pump(tester, clock: clock);
+
+    await tester.tap(find.byKey(const Key('empty-add-task')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('task-title')), '晨读');
+    await tester.enterText(find.byKey(const Key('task-reminder')), '10:00');
+    await tester.tap(find.byKey(const Key('save-task')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(AppSection.plans.navKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('本周'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('本周安排'), findsOneWidget);
+    expect(find.text('2026-12-14 ～ 2026-12-20'), findsOneWidget);
+    expect(find.text('今天 · 周日 12/20'), findsOneWidget);
+    await tester.ensureVisible(find.text('晨读'));
+    await tester.pumpAndSettle();
+    expect(find.text('晨读'), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.byKey(const Key('week-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('week-next')));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12-21 ～ 2026-12-27'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('week-current')));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12-14 ～ 2026-12-20'), findsOneWidget);
+
+    clock.instant = DateTime.utc(2026, 12, 20, 2, 0, 5);
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('reminder-snackbar')), findsOneWidget);
+    expect(find.text('提醒：晨读'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 }
 
@@ -114,6 +165,7 @@ Future<void> _pump(
   WidgetTester tester, {
   MemoryBackupFileGateway? gateway,
   MemoryBackupVault? vault,
+  FixedClock? clock,
   Size size = const Size(390, 844),
   double textScale = 1,
   bool dark = false,
@@ -130,7 +182,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         clockProvider.overrideWithValue(
-          FixedClock(DateTime.utc(2026, 12, 18, 1)),
+          clock ?? FixedClock(DateTime.utc(2026, 12, 18, 1)),
         ),
         studyRepositoryProvider.overrideWith((ref) => repository),
         idGeneratorProvider.overrideWith((ref) => SequenceIdGenerator()),

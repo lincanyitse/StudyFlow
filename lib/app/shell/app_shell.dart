@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/widgets/sync_status_chip.dart';
 import 'package:studyflow/app/widgets/theme_mode_button.dart';
+import 'package:studyflow/application/services/reminder_expander.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 
 /// Adaptive frame: sidebar at tablet and desktop, bottom bar on a phone.
@@ -22,6 +24,32 @@ class AppShell extends ConsumerWidget {
     final sidebar = layout == StudyFlowLayout.mobile
         ? null
         : _Sidebar(layout: layout, current: section, onSelect: _goTo);
+
+    ref.listen<AsyncValue<ReminderOccurrence>>(reminderFiresProvider, (
+      _,
+      next,
+    ) {
+      final occurrence = next.asData?.value;
+      if (occurrence == null) {
+        return;
+      }
+      final snapshot = ref.read(studyRepositoryProvider).read();
+      final task = snapshot.tasks.firstWhereOrNull(
+        (item) => item.id == occurrence.taskId,
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            key: const Key('reminder-snackbar'),
+            content: Text('提醒：${task?.title ?? '学习计划'}'),
+            action: SnackBarAction(
+              label: '去完成',
+              onPressed: () => navigationShell.goBranch(AppSection.today.index),
+            ),
+          ),
+        );
+    });
 
     return Scaffold(
       body: SafeArea(

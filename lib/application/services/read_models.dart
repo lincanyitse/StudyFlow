@@ -149,6 +149,79 @@ PlansOverview buildPlansOverview({
   );
 }
 
+final class WeekDayAgenda {
+  const WeekDayAgenda({
+    required this.date,
+    required this.tasks,
+    required this.dueReviewCount,
+  });
+
+  final LocalDate date;
+  final List<TaskRow> tasks;
+  final int dueReviewCount;
+
+  int get completedCount =>
+      tasks.where((task) => task.progress == TaskProgress.completed).length;
+}
+
+final class WeekAgenda {
+  const WeekAgenda({required this.weekStart, required this.days});
+
+  final LocalDate weekStart;
+  final List<WeekDayAgenda> days;
+
+  bool get hasTasks => days.any((day) => day.tasks.isNotEmpty);
+}
+
+WeekAgenda buildWeekAgenda({
+  required StudySnapshot snapshot,
+  required ZoneId zone,
+  required LocalDate weekStart,
+}) {
+  final monday = mondayOf(weekStart);
+  final sunday = monday.addDays(6);
+  final eventsByTask = snapshot.studyEvents.groupListsBy(
+    (event) => event.taskId,
+  );
+  final tasksByDate = <LocalDate, List<TaskRow>>{};
+  for (final task in snapshot.tasks) {
+    final date = task.plannedDate;
+    if (task.isDeleted ||
+        date.compareTo(monday) < 0 ||
+        date.compareTo(sunday) > 0) {
+      continue;
+    }
+    tasksByDate
+        .putIfAbsent(date, () => [])
+        .add(_taskRow(task, eventsByTask[task.id] ?? const []));
+  }
+  final eventsByCard = snapshot.reviewEvents.groupListsBy(
+    (event) => event.cardId,
+  );
+  final activeDueOns = [
+    for (final card in snapshot.cards)
+      if (!card.isDeleted && !card.archived)
+        projectReviewState(eventsByCard[card.id] ?? const [], zone).dueOn,
+  ];
+  return WeekAgenda(
+    weekStart: monday,
+    days: [
+      for (var offset = 0; offset < 7; offset++)
+        () {
+          final date = monday.addDays(offset);
+          final rows = [...?tasksByDate[date]]..sort(_compareTaskRow);
+          return WeekDayAgenda(
+            date: date,
+            tasks: rows,
+            dueReviewCount: activeDueOns
+                .where((dueOn) => dueOn == null || dueOn.compareTo(date) <= 0)
+                .length,
+          );
+        }(),
+    ],
+  );
+}
+
 List<CardMatch> queryCards({
   required StudySnapshot snapshot,
   required ZoneId zone,

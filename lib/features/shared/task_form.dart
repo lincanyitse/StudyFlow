@@ -100,7 +100,7 @@ class _TaskFormState extends ConsumerState<TaskForm> {
           decoration: const InputDecoration(
             labelText: '提醒时间',
             hintText: '08:30',
-            helperText: '可以保存。系统通知还没有接入，关闭应用后不会响铃。',
+            helperText: '应用运行时会弹出提醒；系统通知尚未接入，关闭应用后不会响铃。',
           ),
         ),
         FormSubmitFooter(

@@ -1,15 +1,21 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studyflow/application/services/backup_file_gateway.dart';
+import 'package:studyflow/application/services/in_process_reminder_scheduler.dart';
+import 'package:studyflow/application/services/reminder_coordinator.dart';
+import 'package:studyflow/application/services/reminder_expander.dart';
 import 'package:studyflow/application/services/sync_controller.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 import 'package:studyflow/application/use_cases/study_actions.dart';
 import 'package:studyflow/core/ids/id_generator.dart';
+import 'package:studyflow/core/platform_capabilities/platform_capabilities.dart';
 import 'package:studyflow/core/time/clock.dart';
 import 'package:studyflow/core/time/local_date.dart';
 import 'package:studyflow/core/time/zone_id.dart';
+import 'package:studyflow/data/projections/study_projections.dart';
 import 'package:studyflow/data/repositories/file_study_repository.dart';
 import 'package:studyflow/data/repositories/local_settings.dart';
 import 'package:studyflow/data/repositories/local_settings_store.dart';
@@ -103,6 +109,59 @@ final backupVaultProvider = Provider<BackupVault>((ref) => MemoryBackupVault());
 final remindersEnabledProvider = Provider<bool>(
   (ref) => ref.watch(localSettingsProvider).remindersEnabled,
 );
+
+final platformCapabilitiesProvider = Provider<PlatformCapabilities>(
+  (ref) => PlatformCapabilities.forOperatingSystem(Platform.operatingSystem),
+);
+
+final reminderSchedulerProvider = Provider<ReminderScheduler>((ref) {
+  final scheduler = InProcessReminderScheduler(
+    clock: ref.watch(clockProvider),
+    platform: ref.watch(platformCapabilitiesProvider),
+  );
+  ref.onDispose(scheduler.dispose);
+  return scheduler;
+});
+
+final reminderCoordinatorProvider = Provider<ReminderCoordinator>((ref) {
+  final coordinator = ReminderCoordinator(
+    scheduler: ref.watch(reminderSchedulerProvider),
+    repository: ref.watch(studyRepositoryProvider),
+    clock: ref.watch(clockProvider),
+    enabled: ref.read(remindersEnabledProvider),
+  );
+  ref.listen<bool>(remindersEnabledProvider, (_, enabled) {
+    coordinator.setEnabled(enabled);
+  });
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
+
+final upcomingRemindersProvider = Provider<List<ReminderOccurrence>>((ref) {
+  ref.watch(studySnapshotProvider);
+  ref.watch(nowProvider);
+  ref.watch(remindersEnabledProvider);
+  return ref.watch(reminderCoordinatorProvider).upcoming(limit: 50);
+});
+
+final reminderFiresProvider = StreamProvider<ReminderOccurrence>((ref) {
+  return ref.watch(reminderCoordinatorProvider).fires;
+});
+
+final weekStartProvider = NotifierProvider<WeekStartController, LocalDate>(
+  WeekStartController.new,
+);
+
+class WeekStartController extends Notifier<LocalDate> {
+  @override
+  LocalDate build() => mondayOf(ref.watch(todayProvider));
+
+  void previousWeek() => state = state.addDays(-7);
+
+  void nextWeek() => state = state.addDays(7);
+
+  void resetToCurrent() => state = mondayOf(ref.read(todayProvider));
+}
 
 final studySnapshotProvider = StreamProvider<StudySnapshot>((ref) {
   return ref.watch(studyRepositoryProvider).watch();
