@@ -82,6 +82,7 @@ echo "使用 JDK：$java_home"
 
 echo "使用 $keytool_bin 生成 Upload Key（RSA 2048，有效期 10000 天）..."
 echo "接下来 keytool 会交互式询问密钥库密码、姓名/组织信息与密钥密码（直接回车则密钥密码与密钥库密码相同）。"
+echo "注意：确认判别名信息（...是否正确?）时必须输入英文 y 后回车，输入中文「是」会被当作未确认而重新提问。"
 if ! "$keytool_bin" -genkeypair -v -keystore "$keystore_path" -alias "$alias_name" -keyalg RSA -keysize 2048 -validity 10000; then
   rm -f "$keystore_path"
   echo "错误：keytool 执行失败。" >&2

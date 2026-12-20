@@ -85,6 +85,7 @@ Write-Host "使用 JDK：$javaHome"
 
 Write-Host "使用 $keytool 生成 Upload Key（RSA 2048，有效期 10000 天）..."
 Write-Host "接下来 keytool 会交互式询问密钥库密码、姓名/组织信息与密钥密码（直接回车则密钥密码与密钥库密码相同）。"
+Write-Host "注意：确认判别名信息（...是否正确?）时必须输入英文 y 后回车，输入中文「是」会被当作未确认而重新提问。"
 & $keytool -genkeypair -v -keystore $keystorePath -alias $alias -keyalg RSA -keysize 2048 -validity 10000
 if ($LASTEXITCODE -ne 0) {
     if (Test-Path $keystorePath) { Remove-Item $keystorePath -Force }
