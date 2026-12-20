@@ -106,7 +106,7 @@ lib/
 4. `windows`（`windows-latest`，依赖 `quality` 通过）：执行 `flutter build windows --release`，将 `build/windows/x64/runner/Release` 压缩为 `studyflow-windows-x64.zip` 上传。解压后运行其中的 `studyflow.exe` 即可使用（需保留同目录的 DLL 与 `data/`，不要只单独拷贝 exe）。
 5. `release`（`ubuntu-latest`，依赖 `quality` 与 `android` 通过，仅在推送 `v*` 标签时运行）：校验标签版本与 `pubspec.yaml` 一致后，自动创建 GitHub Release 并附上 AAB 与三个分架构 APK，同时生成自动发布说明。
 
-**Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 36`，NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
+**Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 37`（`flutter_local_notifications` 与 `androidx.core 1.19` 要求，已启用 `desugar_jdk_libs:2.1.4` 核心库脱糖），NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
 
 ### 配置 Android 正式签名
 
