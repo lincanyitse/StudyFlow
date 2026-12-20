@@ -28,9 +28,12 @@ final class Audit {
     required String deviceId,
     DateTime? deletedAt,
   }) {
+    final nextUpdatedAt = updatedAt.isAfter(this.updatedAt)
+        ? updatedAt
+        : this.updatedAt.add(const Duration(microseconds: 1));
     return Audit(
       createdAt: createdAt,
-      updatedAt: updatedAt,
+      updatedAt: nextUpdatedAt,
       createdByDeviceId: createdByDeviceId,
       updatedByDeviceId: deviceId,
       deletedAt: deletedAt ?? this.deletedAt,
