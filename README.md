@@ -1,5 +1,9 @@
 # StudyFlow
 
+[![CI](https://github.com/lincanyitse/StudyFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/lincanyitse/StudyFlow/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/lincanyitse/StudyFlow?display_name=tag)](https://github.com/lincanyitse/StudyFlow/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 离线优先的个人学习工具。学习计划、提醒、学习记录、知识卡片和间隔复习都先写在本机；设备之间在能够连通时再做 P2P 同步。不要求云端账号。
 
 产品与设计基线在 [docs/README.md](docs/README.md)。当前文档版本是 0.1.0，还在 Phase 0，不是已经冻结的实施规格。
@@ -13,6 +17,7 @@
 | 状态与路由 | flutter_riverpod 3.5、go_router 18.2 |
 | UI 库 | material_ui、cupertino_ui（Flutter 3.47 起 Material / Cupertino 从 framework 库拆出） |
 | 包名 | `studyflow` |
+| 当前版本 | `0.1.0+1`（见 `pubspec.yaml`；推送 `v*` 标签触发 GitHub Release） |
 | 应用 ID | `cn.lincanyitse.studyflow`（Android / iOS / macOS / Linux 统一） |
 | 平台工程 | Android、iOS、Windows、macOS、Linux。没有 Web |
 
@@ -90,13 +95,14 @@ lib/
 
 ## 持续集成与打包
 
-`.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR 或手动触发时运行，拆成三个任务：
+`.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR、推送 `v*` 标签或手动触发时运行，拆成四个任务：
 
 1. `quality`（`ubuntu-latest`）：固定 Flutter 3.50.3 stable，依次执行 `flutter pub get`、`dart format --output=none --set-exit-if-changed .`、`flutter analyze`、`flutter test`。
 2. `android`（`ubuntu-latest`，依赖 `quality` 通过）：使用 Temurin JDK 17 与 Flutter 3.50.3 构建正式包，上传两个产物（均保留 14 天）：
    - `studyflow-android-aab`（`app-release.aab`）：上传 Google Play / 支持 AAB 的分发渠道，商店按设备自动下发对应拆分。
    - `studyflow-android-apks`：按 ABI 拆分的侧载安装包（`app-arm64-v8a-release.apk`、`app-armeabi-v7a-release.apk`、`app-x86_64-release.apk`）。现代手机/平板选 `arm64-v8a`，老旧 32 位 ARM 设备选 `armeabi-v7a`，64 位 Intel/AMD 设备与模拟器选 `x86_64`（Flutter release 不支持 32 位 `x86`）。
 3. `ios`（`macos-latest`，依赖 `quality` 通过）：执行 `flutter build ios --release --no-codesign`，用 `ditto` 将 `build/ios/iphoneos/Runner.app` 打包为 `studyflow-ios-unsigned.zip` 上传。该产物未签名，只能用于编译验证，不能安装到真机或上传 App Store Connect；正式分发需要另行配置 Apple 开发者证书与描述文件。
+4. `release`（`ubuntu-latest`，依赖 `quality` 与 `android` 通过，仅在推送 `v*` 标签时运行）：校验标签版本与 `pubspec.yaml` 一致后，自动创建 GitHub Release 并附上 AAB 与三个分架构 APK，同时生成自动发布说明。
 
 **Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 36`，NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
 
@@ -121,6 +127,20 @@ lib/
    - `ANDROID_KEY_PASSWORD`：密钥密码
 3. 推送后 CI 会自动解码密钥并构建正式签名包，同时用 `apksigner` 校验证书、拒绝 debug 签名。未配置 Secrets 时（例如外部 PR）CI 仍会构建成功，但输出警告并回退为 debug 签名，不能当作正式发布包。
 
+### 发布 GitHub Release
+
+1. 修改 `pubspec.yaml` 的 `version`（例如 `0.1.0+2` 发布 `0.1.0` 的第 2 个构建，或 `0.2.0+1` 发布新版本）。
+2. 提交并推送 `main` 后，创建与 `versionName` 对应的标签并推送（也支持 `v0.1.0+2` 这种带构建号的标签）：
+   ```bash
+   git tag v0.1.0
+   git push origin v0.1.0
+   ```
+3. CI 会先跑完质量门禁与正式签名构建；若标签未配置正式签名 Secrets，或标签版本与 `pubspec.yaml` 不一致，会直接失败，不会发布 debug 签名的安装包。
+
 ## 这次明确不做
 
 Ditto 初始化、系统通知、托盘和桌面壳、应用图标、iOS 正式签名与各应用商店上架，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 真机运行，以及系统分享和文件选择，都还没有验证。
+
+## 许可证
+
+本项目以 [MIT License](LICENSE) 开源，Copyright (c) 2026 lincanyitse。未来若接入 Ditto SDK 实现 P2P 同步，Ditto 自身的 SDK 授权与分发条款需另行确认（见 `docs/docs/11-risks-decisions.md` R-01 / R-11）。
