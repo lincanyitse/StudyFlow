@@ -13,7 +13,7 @@
 | 状态与路由 | flutter_riverpod 3.5、go_router 18.2 |
 | UI 库 | material_ui、cupertino_ui（Flutter 3.47 起 Material / Cupertino 从 framework 库拆出） |
 | 包名 | `studyflow` |
-| 应用 ID | `com.example.studyflow`（占位，发布前随项目命名替换） |
+| 应用 ID | `cn.lincanyitse.studyflow`（Android / iOS / macOS / Linux 统一） |
 | 平台工程 | Android、iOS、Windows、macOS、Linux。没有 Web |
 
 这次没有引入 `ditto_live`、`flutter_local_notifications`、`path_provider`、`share_plus` 或 `file_picker`。后三个要等 Windows 开发者模式开启，否则 `flutter pub get` 会因为符号链接失败。
@@ -93,11 +93,34 @@ lib/
 `.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR 或手动触发时运行，拆成三个任务：
 
 1. `quality`（`ubuntu-latest`）：固定 Flutter 3.50.3 stable，依次执行 `flutter pub get`、`dart format --output=none --set-exit-if-changed .`、`flutter analyze`、`flutter test`。
-2. `android`（`ubuntu-latest`，依赖 `quality` 通过）：使用 Temurin JDK 17 与 Flutter 3.50.3 执行 `flutter build apk --release`，上传产物 `studyflow-android-apk`（`app-release.apk`）。目前 `android/app/build.gradle.kts` 仍用 debug 签名，产物可直接安装测试，但不能作为正式商店发布包。
+2. `android`（`ubuntu-latest`，依赖 `quality` 通过）：使用 Temurin JDK 17 与 Flutter 3.50.3 构建正式包，上传两个产物（均保留 14 天）：
+   - `studyflow-android-aab`（`app-release.aab`）：上传 Google Play / 支持 AAB 的分发渠道，商店按设备自动下发对应拆分。
+   - `studyflow-android-apks`：按 ABI 拆分的侧载安装包（`app-arm64-v8a-release.apk`、`app-armeabi-v7a-release.apk`、`app-x86_64-release.apk`）。现代手机/平板选 `arm64-v8a`，老旧 32 位 ARM 设备选 `armeabi-v7a`，64 位 Intel/AMD 设备与模拟器选 `x86_64`（Flutter release 不支持 32 位 `x86`）。
 3. `ios`（`macos-latest`，依赖 `quality` 通过）：执行 `flutter build ios --release --no-codesign`，用 `ditto` 将 `build/ios/iphoneos/Runner.app` 打包为 `studyflow-ios-unsigned.zip` 上传。该产物未签名，只能用于编译验证，不能安装到真机或上传 App Store Connect；正式分发需要另行配置 Apple 开发者证书与描述文件。
 
-产物默认保留 14 天。仓库目前只在本地维护，推送到 GitHub 后工作流才会实际运行。
+**Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 36`，NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
+
+### 配置 Android 正式签名
+
+私钥与密码不会提交到仓库（`*.jks`、`*.keystore`、`key.properties` 均已在 `.gitignore` 中忽略）：
+
+1. 在装有 JDK 17+（或 Android Studio）的机器上运行一次生成脚本（二选一）：
+   ```powershell
+   # Windows PowerShell
+   ./scripts/generate_upload_key.ps1
+   ```
+   ```bash
+   # macOS / Linux / Git Bash
+   ./scripts/generate_upload_key.sh
+   ```
+   脚本会交互式生成 `android/upload-keystore.jks`（别名 `upload`）和 `android/key.properties`，并把 Base64 写到系统临时目录（Windows 上同时复制到剪贴板）。**请立即离线备份 `.jks` 文件与密码**，丢失后将无法以同一签名更新已发布的应用。
+2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加 4 个 Secrets：
+   - `ANDROID_KEYSTORE_BASE64`：`.jks` 的 Base64 内容
+   - `ANDROID_KEYSTORE_PASSWORD`：密钥库密码
+   - `ANDROID_KEY_ALIAS`：`upload`
+   - `ANDROID_KEY_PASSWORD`：密钥密码
+3. 推送后 CI 会自动解码密钥并构建正式签名包，同时用 `apksigner` 校验证书、拒绝 debug 签名。未配置 Secrets 时（例如外部 PR）CI 仍会构建成功，但输出警告并回退为 debug 签名，不能当作正式发布包。
 
 ## 这次明确不做
 
-Ditto 初始化、系统通知、托盘和桌面壳、应用图标、发布签名与商店上架，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 真机运行，以及系统分享和文件选择，都还没有验证。
+Ditto 初始化、系统通知、托盘和桌面壳、应用图标、iOS 正式签名与各应用商店上架，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 真机运行，以及系统分享和文件选择，都还没有验证。

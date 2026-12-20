@@ -1,4 +1,4 @@
-package com.example.studyflow
+package cn.lincanyitse.studyflow
 
 import io.flutter.embedding.android.FlutterActivity
 
