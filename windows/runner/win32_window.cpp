@@ -128,10 +128,9 @@ bool Win32Window::Create(const std::wstring& title,
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
-  const POINT target_point = {static_cast<LONG>(origin.x),
-                              static_cast<LONG>(origin.y)};
-  HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
+  // FlutterDesktopGetDpiForMonitor returns 96 in PerMonitorV2 processes on
+  // Windows 10+; GetDpiForSystem returns the real DPI for the initial size.
+  UINT dpi = ::GetDpiForSystem();
   double scale_factor = dpi / 96.0;
 
   HWND window = CreateWindow(

@@ -26,7 +26,20 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
-  Win32Window::Size size(420, 680);
+  int logical_width = 420;
+  int logical_height = 680;
+  const double dpi_scale = ::GetDpiForSystem() / 96.0;
+  RECT work_area;
+  if (dpi_scale > 0 &&
+      ::SystemParametersInfoW(SPI_GETWORKAREA, 0, &work_area, 0)) {
+    const int max_width =
+        static_cast<int>((work_area.right - work_area.left) / dpi_scale);
+    const int max_height =
+        static_cast<int>((work_area.bottom - work_area.top) / dpi_scale);
+    if (logical_width > max_width) logical_width = max_width;
+    if (logical_height > max_height) logical_height = max_height;
+  }
+  Win32Window::Size size(logical_width, logical_height);
   if (!window.Create(L"StudyFlow", origin, size)) {
     return EXIT_FAILURE;
   }

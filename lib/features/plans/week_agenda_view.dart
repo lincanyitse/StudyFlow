@@ -35,6 +35,8 @@ class WeekAgendaView extends ConsumerWidget {
             IconButton(
               key: const Key('week-prev'),
               tooltip: '上一周',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
               onPressed: () =>
                   ref.read(weekStartProvider.notifier).previousWeek(),
               icon: const Icon(Icons.chevron_left),
@@ -43,11 +45,18 @@ class WeekAgendaView extends ConsumerWidget {
               child: Text(
                 '${agenda.weekStart.toJson()} ～ ${agenda.weekStart.addDays(6).toJson()}',
                 textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
             TextButton(
               key: const Key('week-current'),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: () =>
                   ref.read(weekStartProvider.notifier).resetToCurrent(),
               child: const Text('本周'),
@@ -55,6 +64,8 @@ class WeekAgendaView extends ConsumerWidget {
             IconButton(
               key: const Key('week-next'),
               tooltip: '下一周',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 36, height: 36),
               onPressed: () => ref.read(weekStartProvider.notifier).nextWeek(),
               icon: const Icon(Icons.chevron_right),
             ),

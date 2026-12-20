@@ -52,16 +52,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+  testWidgets('companion shell fits 175% DPI scaling with large text', (
+    tester,
+  ) async {
+    await _pumpCompanion(
+      tester,
+      size: const Size(420, 680),
+      devicePixelRatio: 1.75,
+      textScale: 1.3,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('week-prev')), findsOneWidget);
+    expect(find.byKey(const Key('week-current')), findsOneWidget);
+    expect(find.byKey(const Key('week-next')), findsOneWidget);
+
+    await tester.tap(find.text('提醒'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _pumpCompanion(
   WidgetTester tester, {
   Size size = const Size(420, 680),
+  double devicePixelRatio = 1,
   double textScale = 1,
   bool dark = false,
 }) async {
   tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
+  tester.view.devicePixelRatio = devicePixelRatio;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);

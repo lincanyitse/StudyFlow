@@ -44,6 +44,7 @@ final class TrayController {
       return;
     }
     _started = true;
+    await windowManager.ensureInitialized();
     _windowListener = _CloseToTrayListener(
       onClose: () {
         if (!_quitting) {
