@@ -121,8 +121,14 @@ final class MemoryStudyRepository implements StudyRepository {
     _emit();
   }
 
+  var _disposed = false;
+
   @override
   Future<void> dispose() async {
+    if (_disposed) {
+      return;
+    }
+    _disposed = true;
     await _updates.close();
   }
 

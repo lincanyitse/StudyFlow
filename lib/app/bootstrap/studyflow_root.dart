@@ -14,7 +14,21 @@ import 'package:studyflow/platform/notifications/local_notification_scheduler.da
 import 'package:studyflow/platform/tray/tray_controller.dart';
 
 class StudyFlowRoot extends StatefulWidget {
-  const StudyFlowRoot({super.key});
+  const StudyFlowRoot({
+    this.directory,
+    this.enableSystemIntegrations = true,
+    this.bootstrapper,
+    super.key,
+  });
+
+  /// Overrides the storage directory in tests.
+  final Directory? directory;
+
+  /// Disables native notification/tray adapters in widget tests.
+  final bool enableSystemIntegrations;
+
+  /// Overrides storage bootstrap in widget tests.
+  final Future<BootstrapResult> Function()? bootstrapper;
 
   @override
   State<StudyFlowRoot> createState() => _StudyFlowRootState();
@@ -32,7 +46,9 @@ class _StudyFlowRootState extends State<StudyFlowRoot> {
 
   Future<void> _load() async {
     try {
-      final result = await bootstrap();
+      final result =
+          await (widget.bootstrapper?.call() ??
+              bootstrap(directory: widget.directory));
       if (!mounted) {
         return;
       }
@@ -77,7 +93,10 @@ class _StudyFlowRootState extends State<StudyFlowRoot> {
       );
     }
     if (result is BootstrapReady) {
-      return _ReadyScope(ready: result);
+      return _ReadyScope(
+        ready: result,
+        enableSystemIntegrations: widget.enableSystemIntegrations,
+      );
     }
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -87,9 +106,13 @@ class _StudyFlowRootState extends State<StudyFlowRoot> {
 }
 
 class _ReadyScope extends ConsumerWidget {
-  const _ReadyScope({required this.ready});
+  const _ReadyScope({
+    required this.ready,
+    required this.enableSystemIntegrations,
+  });
 
   final BootstrapReady ready;
+  final bool enableSystemIntegrations;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,7 +132,9 @@ class _ReadyScope extends ConsumerWidget {
             initial: ready.settings,
           ),
         ),
-        if (!kIsWeb && capabilities.hasSystemScheduleQueue)
+        if (enableSystemIntegrations &&
+            !kIsWeb &&
+            capabilities.hasSystemScheduleQueue)
           reminderSchedulerProvider.overrideWith((ref) {
             final scheduler = LocalNotificationScheduler(
               clock: ref.watch(clockProvider),
@@ -125,19 +150,17 @@ class _ReadyScope extends ConsumerWidget {
           (ref) => DirectoryBackupVault(backups),
         ),
       ],
-      child: _TrayHost(
-        logFile: File('${ready.directory.path}/tray_debug.log'),
-        child: const StudyFlowApp(),
-      ),
+      child: enableSystemIntegrations
+          ? const _TrayHost(child: StudyFlowApp())
+          : const StudyFlowApp(),
     );
   }
 }
 
 class _TrayHost extends ConsumerStatefulWidget {
-  const _TrayHost({required this.child, required this.logFile});
+  const _TrayHost({required this.child});
 
   final Widget child;
-  final File logFile;
 
   @override
   ConsumerState<_TrayHost> createState() => _TrayHostState();
@@ -145,18 +168,6 @@ class _TrayHost extends ConsumerStatefulWidget {
 
 class _TrayHostState extends ConsumerState<_TrayHost> {
   TrayController? _tray;
-
-  void _log(String message) {
-    try {
-      widget.logFile.writeAsStringSync(
-        '${DateTime.now().toIso8601String()} $message\n',
-        mode: FileMode.append,
-        flush: true,
-      );
-    } on Object {
-      // Debug logging only.
-    }
-  }
 
   @override
   void initState() {
@@ -167,14 +178,9 @@ class _TrayHostState extends ConsumerState<_TrayHost> {
         clock: ref.read(clockProvider),
         zone: ref.read(zoneIdProvider),
         onReschedule: () => ref.read(reminderCoordinatorProvider).refresh(),
-        onLog: _log,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(
-          _tray?.start().catchError((Object error) {
-            _log('ERROR: $error');
-          }),
-        );
+        unawaited(_tray?.start().catchError((Object _) {}));
       });
     }
   }
