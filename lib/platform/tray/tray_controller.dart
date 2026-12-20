@@ -17,19 +17,22 @@ final class TrayController {
     required Clock clock,
     required ZoneId zone,
     required Future<void> Function() onReschedule,
-  }) : this._(repository, clock, zone, onReschedule);
+    void Function(String message)? onLog,
+  }) : this._(repository, clock, zone, onReschedule, onLog);
 
   TrayController._(
     this._repository,
     this._clock,
     this._zone,
     this._onReschedule,
+    this._onLog,
   );
 
   final StudyRepository _repository;
   final Clock _clock;
   final ZoneId _zone;
   final Future<void> Function() _onReschedule;
+  final void Function(String message)? _onLog;
 
   late final _TrayListener _trayListener;
   late final _CloseToTrayListener _windowListener;
@@ -40,18 +43,21 @@ final class TrayController {
   var _started = false;
 
   Future<void> start() async {
+    _onLog?.call('start:enter windows=${Platform.isWindows} started=$_started');
     if (!Platform.isWindows || _started) {
       return;
     }
     _started = true;
     _windowListener = _CloseToTrayListener(
       onClose: () {
+        _onLog?.call('window:onClose quitting=$_quitting');
         if (!_quitting) {
           unawaited(windowManager.hide());
         }
       },
     );
     await windowManager.setPreventClose(true);
+    _onLog?.call('start:preventClose=${await windowManager.isPreventClose()}');
     windowManager.addListener(_windowListener);
 
     _summaryItem = MenuItem(label: '今日待办', disabled: true);
@@ -70,6 +76,7 @@ final class TrayController {
     await trayManager.setIcon('assets/icons/app_icon.ico');
     await trayManager.setToolTip('StudyFlow');
     await trayManager.setContextMenu(_menu);
+    _onLog?.call('start:tray-ready');
 
     _refreshSummary();
     _snapshotSubscription = _repository.watch().listen(

@@ -125,15 +125,19 @@ class _ReadyScope extends ConsumerWidget {
           (ref) => DirectoryBackupVault(backups),
         ),
       ],
-      child: const _TrayHost(child: StudyFlowApp()),
+      child: _TrayHost(
+        logFile: File('${ready.directory.path}/tray_debug.log'),
+        child: const StudyFlowApp(),
+      ),
     );
   }
 }
 
 class _TrayHost extends ConsumerStatefulWidget {
-  const _TrayHost({required this.child});
+  const _TrayHost({required this.child, required this.logFile});
 
   final Widget child;
+  final File logFile;
 
   @override
   ConsumerState<_TrayHost> createState() => _TrayHostState();
@@ -141,6 +145,18 @@ class _TrayHost extends ConsumerStatefulWidget {
 
 class _TrayHostState extends ConsumerState<_TrayHost> {
   TrayController? _tray;
+
+  void _log(String message) {
+    try {
+      widget.logFile.writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $message\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+    } on Object {
+      // Debug logging only.
+    }
+  }
 
   @override
   void initState() {
@@ -151,9 +167,14 @@ class _TrayHostState extends ConsumerState<_TrayHost> {
         clock: ref.read(clockProvider),
         zone: ref.read(zoneIdProvider),
         onReschedule: () => ref.read(reminderCoordinatorProvider).refresh(),
+        onLog: _log,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_tray?.start());
+        unawaited(
+          _tray?.start().catchError((Object error) {
+            _log('ERROR: $error');
+          }),
+        );
       });
     }
   }
