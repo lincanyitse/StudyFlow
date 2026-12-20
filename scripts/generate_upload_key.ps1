@@ -10,23 +10,56 @@ if ((Test-Path $keystorePath) -or (Test-Path $keyPropertiesPath)) {
     Write-Error "android/upload-keystore.jks 或 android/key.properties 已存在。为防止覆盖正式上传密钥，脚本已中止；如需重新生成请先手动移走旧文件并确认后果。"
 }
 
-function Find-Keytool {
-    $cmd = Get-Command keytool -ErrorAction SilentlyContinue
-    if ($cmd) { return $cmd.Source }
-
-    $candidates = @()
-    if ($env:JAVA_HOME) {
-        $candidates += (Join-Path $env:JAVA_HOME 'bin\keytool.exe')
+function Get-FlutterJdkDir {
+    $settingsPaths = @()
+    if ($env:APPDATA) { $settingsPaths += (Join-Path $env:APPDATA '.flutter_settings') }
+    if ($env:USERPROFILE) { $settingsPaths += (Join-Path $env:USERPROFILE '.flutter_settings') }
+    foreach ($path in $settingsPaths) {
+        if (Test-Path $path) {
+            try {
+                $settings = Get-Content $path -Raw -Encoding UTF8 | ConvertFrom-Json
+                $jdkDir = $settings.'jdk-dir'
+                if ($jdkDir -is [string] -and $jdkDir.Trim().Length -gt 0) {
+                    return $jdkDir
+                }
+            } catch {
+                # Ignore unreadable settings and try the next location.
+            }
+        }
     }
+    return $null
+}
+
+function Find-JavaHome {
+    if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME 'bin\keytool.exe'))) {
+        return $env:JAVA_HOME
+    }
+    $flutterJdk = Get-FlutterJdkDir
+    if ($flutterJdk -and (Test-Path (Join-Path $flutterJdk 'bin\keytool.exe'))) {
+        return $flutterJdk
+    }
+    $cmd = Get-Command keytool -ErrorAction SilentlyContinue
+    if ($cmd) {
+        return Split-Path -Parent (Split-Path -Parent $cmd.Source)
+    }
+
+    $patterns = @()
     if ($env:ProgramFiles) {
-        $candidates += (Join-Path $env:ProgramFiles 'Android\Android Studio\jbr\bin\keytool.exe')
+        $patterns += (Join-Path $env:ProgramFiles 'Eclipse Adoptium\jdk-*')
+        $patterns += (Join-Path $env:ProgramFiles 'Microsoft\jdk-*')
+        $patterns += (Join-Path $env:ProgramFiles 'Java\jdk-*')
+        $patterns += (Join-Path $env:ProgramFiles 'Android\Android Studio\jbr')
     }
     if ($env:LOCALAPPDATA) {
-        $candidates += (Join-Path $env:LOCALAPPDATA 'Programs\Android Studio\jbr\bin\keytool.exe')
+        $patterns += (Join-Path $env:LOCALAPPDATA 'Programs\Android Studio\jbr')
     }
-
-    foreach ($candidate in $candidates) {
-        if (Test-Path $candidate) { return $candidate }
+    foreach ($pattern in $patterns) {
+        $candidates = @(Get-Item $pattern -ErrorAction SilentlyContinue | Sort-Object FullName -Descending)
+        foreach ($candidate in $candidates) {
+            if (Test-Path (Join-Path $candidate.FullName 'bin\keytool.exe')) {
+                return $candidate.FullName
+            }
+        }
     }
     return $null
 }
@@ -41,10 +74,14 @@ function Read-SecretText([string]$Prompt) {
     }
 }
 
-$keytool = Find-Keytool
-if (-not $keytool) {
-    Write-Error "未找到 keytool。请安装 JDK 17+（或 Android Studio），或在已安装 JDK 的机器上运行本脚本生成后拷回 android/upload-keystore.jks。"
+$javaHome = Find-JavaHome
+if (-not $javaHome) {
+    Write-Error "未找到 JDK。请安装 JDK 17+（或执行 flutter config --jdk-dir=<JDK路径>），或在已安装 JDK 的机器上运行本脚本生成后拷回 android/upload-keystore.jks。"
 }
+$keytool = Join-Path $javaHome 'bin\keytool.exe'
+$env:JAVA_HOME = $javaHome
+$env:PATH = (Join-Path $javaHome 'bin') + ';' + $env:PATH
+Write-Host "使用 JDK：$javaHome"
 
 Write-Host "使用 $keytool 生成 Upload Key（RSA 2048，有效期 10000 天）..."
 Write-Host "接下来 keytool 会交互式询问密钥库密码、姓名/组织信息与密钥密码（直接回车则密钥密码与密钥库密码相同）。"

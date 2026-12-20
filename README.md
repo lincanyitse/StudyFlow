@@ -107,13 +107,13 @@ lib/
 1. 在装有 JDK 17+（或 Android Studio）的机器上运行一次生成脚本（二选一）：
    ```powershell
    # Windows PowerShell
-   ./scripts/generate_upload_key.ps1
+   powershell -ExecutionPolicy Bypass -File .\scripts\generate_upload_key.ps1
    ```
    ```bash
    # macOS / Linux / Git Bash
    ./scripts/generate_upload_key.sh
    ```
-   脚本会交互式生成 `android/upload-keystore.jks`（别名 `upload`）和 `android/key.properties`，并把 Base64 写到系统临时目录（Windows 上同时复制到剪贴板）。**请立即离线备份 `.jks` 文件与密码**，丢失后将无法以同一签名更新已发布的应用。
+   脚本会自动按 `JAVA_HOME` → `flutter config --jdk-dir` → 常见 JDK / Android Studio 安装目录查找 `keytool`，无需手动配置环境变量。随后交互式生成 `android/upload-keystore.jks`（别名 `upload`）和 `android/key.properties`，并把 Base64 写到系统临时目录（Windows 上同时复制到剪贴板）。**请立即离线备份 `.jks` 文件与密码**，丢失后将无法以同一签名更新已发布的应用。
 2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加 4 个 Secrets：
    - `ANDROID_KEYSTORE_BASE64`：`.jks` 的 Base64 内容
    - `ANDROID_KEYSTORE_PASSWORD`：密钥库密码

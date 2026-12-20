@@ -13,24 +13,57 @@ if [[ -e "$keystore_path" || -e "$key_properties_path" ]]; then
   exit 1
 fi
 
-find_keytool() {
-  if command -v keytool >/dev/null 2>&1; then
-    command -v keytool
+find_flutter_jdk() {
+  local settings_files=(
+    "${APPDATA:-/nonexistent}/.flutter_settings"
+    "$HOME/.flutter_settings"
+    "${XDG_CONFIG_HOME:-$HOME/.config}/flutter/settings"
+  )
+  local file jdk_dir
+  for file in "${settings_files[@]}"; do
+    if [[ -f "$file" ]]; then
+      jdk_dir="$(sed -n 's/.*"jdk-dir"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$file" | head -n 1)"
+      if [[ -n "$jdk_dir" ]]; then
+        if command -v cygpath >/dev/null 2>&1; then
+          jdk_dir="$(cygpath -u "$jdk_dir")"
+        fi
+        printf '%s\n' "$jdk_dir"
+        return 0
+      fi
+    fi
+  done
+  return 1
+}
+
+find_java_home() {
+  if [[ -n "${JAVA_HOME:-}" && -x "$JAVA_HOME/bin/keytool" ]]; then
+    printf '%s\n' "$JAVA_HOME"
     return 0
   fi
-  local candidates=()
-  if [[ -n "${JAVA_HOME:-}" ]]; then
-    candidates+=("$JAVA_HOME/bin/keytool")
+  local flutter_jdk
+  if flutter_jdk="$(find_flutter_jdk)" && [[ -x "$flutter_jdk/bin/keytool" ]]; then
+    printf '%s\n' "$flutter_jdk"
+    return 0
   fi
-  candidates+=(
-    "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"
-    "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/keytool"
-    "/c/Program Files/Android/Android Studio/jbr/bin/keytool.exe"
-    "${LOCALAPPDATA:-/nonexistent}/Programs/Android Studio/jbr/bin/keytool.exe"
+  if command -v keytool >/dev/null 2>&1; then
+    (cd "$(dirname "$(command -v keytool)")/.." && pwd)
+    return 0
+  fi
+
+  local patterns=(
+    "/c/Program Files/Eclipse Adoptium/jdk-"*
+    "/c/Program Files/Microsoft/jdk-"*
+    "/c/Program Files/Java/jdk-"*
+    "/usr/lib/jvm/"*
+    "/Library/Java/JavaVirtualMachines/"*/Contents/Home
+    "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    "/c/Program Files/Android/Android Studio/jbr"
+    "${LOCALAPPDATA:-/nonexistent}/Programs/Android Studio/jbr"
   )
   local candidate
-  for candidate in "${candidates[@]}"; do
-    if [[ -x "$candidate" ]]; then
+  for candidate in "${patterns[@]}"; do
+    if [[ -x "$candidate/bin/keytool" ]]; then
       printf '%s\n' "$candidate"
       return 0
     fi
@@ -38,10 +71,14 @@ find_keytool() {
   return 1
 }
 
-if ! keytool_bin="$(find_keytool)"; then
-  echo "错误：未找到 keytool。请安装 JDK 17+（或 Android Studio），或在已安装 JDK 的机器上运行本脚本生成后拷回 android/upload-keystore.jks。" >&2
+if ! java_home="$(find_java_home)"; then
+  echo "错误：未找到 JDK。请安装 JDK 17+（或执行 flutter config --jdk-dir=<JDK路径>），或在已安装 JDK 的机器上运行本脚本生成后拷回 android/upload-keystore.jks。" >&2
   exit 1
 fi
+export JAVA_HOME="$java_home"
+export PATH="$java_home/bin:$PATH"
+keytool_bin="$java_home/bin/keytool"
+echo "使用 JDK：$java_home"
 
 echo "使用 $keytool_bin 生成 Upload Key（RSA 2048，有效期 10000 天）..."
 echo "接下来 keytool 会交互式询问密钥库密码、姓名/组织信息与密钥密码（直接回车则密钥密码与密钥库密码相同）。"
