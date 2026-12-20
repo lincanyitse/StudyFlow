@@ -40,13 +40,19 @@ class TodayPage extends ConsumerWidget {
                 _Summary(overview: overview),
                 const SizedBox(height: StudyFlowTokens.space16),
                 if (overview.tasks.isEmpty)
-                  const FeaturePlaceholder(
+                  FeaturePlaceholder(
+                    icon: Icons.today_outlined,
                     title: '今天还没有安排',
-                    reason: '学习任务会显示在这里。离线时也可以添加。',
-                    nextStep: '下一步：添加今天要完成的任务。',
+                    reason: '学习任务会显示在这里，离线时也可以添加。',
+                    actionLabel: '添加任务',
+                    actionKey: const Key('empty-add-task'),
+                    onAction: () => showTaskForm(context, ref),
                   )
                 else
-                  for (final row in overview.tasks) _TaskTile(row: row),
+                  for (final row in overview.tasks) ...[
+                    _TaskTile(row: row),
+                    const SizedBox(height: StudyFlowTokens.space8),
+                  ],
               ],
             ),
             const Positioned(right: 16, bottom: 16, child: _AddTaskButton()),
@@ -65,30 +71,84 @@ class _Summary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.studyColors;
+    final textTheme = Theme.of(context).textTheme;
     final total = overview.tasks.length;
     final done = overview.completedCount;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(StudyFlowTokens.space16),
+        padding: const EdgeInsets.fromLTRB(
+          StudyFlowTokens.space20,
+          StudyFlowTokens.space20,
+          StudyFlowTokens.space20,
+          StudyFlowTokens.space8,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              overview.date.toJson(),
-              style: Theme.of(context).textTheme.titleMedium,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    overview.date.toJson(),
+                    style: textTheme.titleMedium,
+                  ),
+                ),
+                Text(
+                  '已完成 $done / $total 项',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: StudyFlowTokens.space8),
-            Text('学习 $done / $total 项 · ${overview.minutes} 分钟'),
-            const SizedBox(height: StudyFlowTokens.space12),
-            FilledButton.tonal(
-              onPressed: () => context.go(AppSection.review.path),
-              child: Text('今日复习 ${overview.dueReviewCount} 张'),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text('${overview.minutes}', style: textTheme.headlineMedium),
+                const SizedBox(width: StudyFlowTokens.space4),
+                Text(
+                  '分钟',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: StudyFlowTokens.space4),
-            Text(
-              '数据保存在本机',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: colors.textSecondary),
+            const SizedBox(height: StudyFlowTokens.space12),
+            const Divider(height: 1),
+            InkWell(
+              onTap: () => context.go(AppSection.review.path),
+              borderRadius: BorderRadius.circular(
+                StudyFlowTokens.radiusControl,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: StudyFlowTokens.space12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.style_outlined, size: 20, color: colors.brand),
+                    const SizedBox(width: StudyFlowTokens.space8),
+                    Expanded(child: Text('今日复习', style: textTheme.bodyMedium)),
+                    Text(
+                      overview.dueReviewCount > 0
+                          ? '${overview.dueReviewCount} 张待复习'
+                          : '暂无到期卡片',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(width: StudyFlowTokens.space4),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: colors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -106,26 +166,49 @@ class _TaskTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final done = row.progress == TaskProgress.completed;
     final colors = context.studyColors;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: IconButton(
-        tooltip: done ? '撤销完成' : '完成任务',
-        onPressed: () async {
-          final actions = ref.read(studyActionsProvider);
-          if (done) {
-            await actions.reopenTask(row.task.id);
-          } else {
-            await actions.completeTask(row.task.id);
-          }
-        },
-        icon: Icon(done ? Icons.check_circle : Icons.circle_outlined),
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: StudyFlowTokens.space12,
+          vertical: StudyFlowTokens.space4,
+        ),
+        leading: IconButton(
+          tooltip: done ? '撤销完成' : '完成任务',
+          onPressed: () async {
+            final actions = ref.read(studyActionsProvider);
+            if (done) {
+              await actions.reopenTask(row.task.id);
+            } else {
+              await actions.completeTask(row.task.id);
+            }
+          },
+          icon: Icon(
+            done ? Icons.check_circle : Icons.circle_outlined,
+            color: done ? colors.brand : colors.textSecondary,
+          ),
+        ),
+        title: Text(
+          row.task.title,
+          style: textTheme.bodyLarge?.copyWith(
+            color: done ? colors.textSecondary : colors.textPrimary,
+            decoration: done ? TextDecoration.lineThrough : null,
+          ),
+        ),
+        subtitle: Text(
+          done ? '已完成 · ${row.minutes} 分钟' : '预计 ${row.minutes} 分钟',
+          style: textTheme.bodySmall?.copyWith(color: colors.textSecondary),
+        ),
+        trailing: Tooltip(
+          message: '记录时长',
+          child: Icon(
+            Icons.chevron_right,
+            size: 20,
+            color: colors.textSecondary,
+          ),
+        ),
+        onTap: () => showRecordSheet(context, ref, row.task),
       ),
-      title: Text(row.task.title),
-      subtitle: Text(
-        done ? '已完成 · ${row.minutes} 分钟' : '未完成 · ${row.minutes} 分钟',
-      ),
-      trailing: Icon(Icons.notes, color: colors.textSecondary),
-      onTap: () => showRecordSheet(context, ref, row.task),
     );
   }
 }

@@ -19,7 +19,7 @@ void main() {
     final vault = MemoryBackupVault();
     await _pump(tester, gateway: gateway, vault: vault);
 
-    await tester.tap(find.text('添加任务'));
+    await tester.tap(find.byKey(const Key('empty-add-task')));
     await tester.pumpAndSettle();
     expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('task-title')), '精听');
@@ -29,11 +29,11 @@ void main() {
 
     await tester.tap(find.byTooltip('完成任务'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('已完成'), findsOneWidget);
+    expect(find.text('已完成 1 / 1 项'), findsOneWidget);
 
     await tester.tap(find.byTooltip('撤销完成'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('未完成'), findsOneWidget);
+    expect(find.text('已完成 0 / 1 项'), findsOneWidget);
 
     await tester.tap(find.text('精听'));
     await tester.pumpAndSettle();
@@ -44,7 +44,7 @@ void main() {
 
     await tester.tap(find.byKey(AppSection.knowledge.navKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('新建卡片'));
+    await tester.tap(find.byKey(const Key('empty-add-card')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('card-front')), 'volatile');
     await tester.enterText(find.byKey(const Key('card-back')), '可见性');
@@ -98,6 +98,13 @@ void main() {
 
   testWidgets('compact text and dark theme do not overflow', (tester) async {
     await _pump(tester, size: const Size(360, 800), textScale: 1.3, dark: true);
+    expect(find.text('本机运行正常'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(AppSection.moreNavKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(AppSection.settings.navKey));
+    await tester.pumpAndSettle();
     expect(find.byKey(AppSection.syncStatusKey), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

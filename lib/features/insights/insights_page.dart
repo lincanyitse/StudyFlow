@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/widgets/feature_placeholder.dart';
 
 class InsightsPage extends StatelessWidget {
@@ -6,10 +7,13 @@ class InsightsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const FeaturePlaceholder(
-      title: '还没有学习记录',
-      reason: '统计只根据本机的学习记录计算，不依赖云端分析。',
-      nextStep: '下一步：完成一次学习任务后，这里会显示这段时间的投入。',
+    return const Padding(
+      padding: EdgeInsets.all(StudyFlowTokens.space16),
+      child: FeaturePlaceholder(
+        icon: Icons.insights_outlined,
+        title: '统计功能还在开发中',
+        reason: '完成学习任务并记录时长后，这里会汇总你的每日与每周投入。',
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studyflow/app/bootstrap/providers.dart';
+import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/widgets/adaptive_form_sheet.dart';
 import 'package:studyflow/app/widgets/feature_placeholder.dart';
@@ -46,7 +47,28 @@ class _KnowledgePageState extends ConsumerState<KnowledgePage> {
                 TextField(
                   key: const Key('card-search'),
                   controller: _query,
-                  decoration: const InputDecoration(labelText: '搜索问题或答案'),
+                  decoration: InputDecoration(
+                    hintText: '搜索问题或答案',
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    filled: true,
+                    fillColor: context.studyColors.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: StudyFlowTokens.space12,
+                      vertical: StudyFlowTokens.space12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        StudyFlowTokens.radiusControl,
+                      ),
+                      borderSide: BorderSide(color: context.studyColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(
+                        StudyFlowTokens.radiusControl,
+                      ),
+                      borderSide: BorderSide(color: context.studyColors.border),
+                    ),
+                  ),
                   onChanged: (_) => setState(() {}),
                 ),
                 SwitchListTile(
@@ -65,21 +87,46 @@ class _KnowledgePageState extends ConsumerState<KnowledgePage> {
                       includeArchived: _archived,
                     );
                     if (cards.isEmpty) {
+                      if (_query.text.trim().isEmpty && !_archived) {
+                        return FeaturePlaceholder(
+                          icon: Icons.menu_book_outlined,
+                          title: '知识库还是空的',
+                          reason: '写下问题和答案，复习时会先隐藏答案。',
+                          actionLabel: '新建卡片',
+                          actionKey: const Key('empty-add-card'),
+                          onAction: () => _edit(context, null),
+                        );
+                      }
                       return const FeaturePlaceholder(
-                        title: '知识库还是空的',
-                        reason: '首期卡片只保存纯文本的问题和答案。',
-                        nextStep: '下一步：新建一张知识卡片。',
+                        icon: Icons.search_off,
+                        title: '没有匹配的卡片',
+                        reason: '换个关键词，或打开「包含已归档」试试。',
                       );
                     }
-                    return Column(
-                      children: [
-                        for (final match in cards)
-                          ListTile(
-                            title: Text(match.card.front),
-                            subtitle: Text(match.card.archived ? '已归档' : '学习中'),
-                            onTap: () => _edit(context, match.card),
-                          ),
-                      ],
+                    return Card(
+                      child: Column(
+                        children: [
+                          for (var i = 0; i < cards.length; i++) ...[
+                            if (i > 0)
+                              const Divider(
+                                height: 1,
+                                indent: 16,
+                                endIndent: 16,
+                              ),
+                            ListTile(
+                              title: Text(cards[i].card.front),
+                              subtitle: Text(
+                                cards[i].card.archived ? '已归档' : '学习中',
+                              ),
+                              trailing: const Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                              ),
+                              onTap: () => _edit(context, cards[i].card),
+                            ),
+                          ],
+                        ],
+                      ),
                     );
                   },
                 ),

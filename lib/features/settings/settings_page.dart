@@ -3,10 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studyflow/app/bootstrap/providers.dart';
+import 'package:studyflow/app/shell/app_section.dart';
+import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/theme/theme_mode_controller.dart';
 import 'package:studyflow/app/widgets/confirm_dialog.dart';
-import 'package:studyflow/app/widgets/sync_status_chip.dart';
+import 'package:studyflow/application/services/sync_status.dart';
 import 'package:studyflow/core/result/result.dart';
 import 'package:studyflow/data/backup/backup_archive.dart';
 
@@ -15,14 +17,21 @@ class SettingsPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.studyColors;
+    final textTheme = Theme.of(context).textTheme;
     final theme = ref.watch(themeModeProvider);
     final status = ref.watch(syncStatusProvider);
     final reminders = ref.watch(remindersEnabledProvider);
     final durable = ref.watch(durableStorageProvider);
     return ListView(
-      padding: const EdgeInsets.all(StudyFlowTokens.space16),
+      padding: const EdgeInsets.fromLTRB(
+        StudyFlowTokens.space16,
+        StudyFlowTokens.space16,
+        StudyFlowTokens.space16,
+        StudyFlowTokens.space32,
+      ),
       children: [
-        Text('提醒', style: Theme.of(context).textTheme.titleMedium),
+        Text('提醒', style: textTheme.titleMedium),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           value: reminders,
@@ -32,52 +41,94 @@ class SettingsPage extends ConsumerWidget {
           title: const Text('提醒总开关'),
           subtitle: const Text('提醒规则可以保存。系统定时通知还没有接入，关闭应用后不会响铃。'),
         ),
-        const SizedBox(height: StudyFlowTokens.space16),
-        Text('外观', style: Theme.of(context).textTheme.titleMedium),
-        SegmentedButton<ThemeMode>(
-          segments: const [
-            ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
-            ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
-            ButtonSegment(value: ThemeMode.system, label: Text('跟随系统')),
-          ],
-          selected: {theme},
-          onSelectionChanged: (selected) {
-            ref
-                .read(localSettingsProvider.notifier)
-                .setTheme(themePreferenceOf(selected.first));
-          },
+        const SizedBox(height: StudyFlowTokens.space24),
+        Text('外观', style: textTheme.titleMedium),
+        const SizedBox(height: StudyFlowTokens.space8),
+        SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
+              ButtonSegment(value: ThemeMode.system, label: Text('跟随系统')),
+            ],
+            selected: {theme},
+            onSelectionChanged: (selected) {
+              ref
+                  .read(localSettingsProvider.notifier)
+                  .setTheme(themePreferenceOf(selected.first));
+            },
+          ),
+        ),
+        const SizedBox(height: StudyFlowTokens.space24),
+        Text('同步', style: textTheme.titleMedium),
+        ListTile(
+          key: AppSection.syncStatusKey,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            status == SyncStatus.needsAttention
+                ? Icons.error_outline
+                : Icons.smartphone_outlined,
+            color: status == SyncStatus.needsAttention
+                ? colors.danger
+                : colors.brand,
+          ),
+          title: Text(status.label),
+          subtitle: const Text('设备之间的同步还没有接入，数据保存在这台设备上。'),
         ),
         const SizedBox(height: StudyFlowTokens.space16),
-        Text('同步', style: Theme.of(context).textTheme.titleMedium),
-        SyncStatusChip(status: status),
-        const Text('设备之间的同步还没有接入。数据保存在这台设备上。'),
-        const SizedBox(height: StudyFlowTokens.space16),
-        Text('存储', style: Theme.of(context).textTheme.titleMedium),
+        Text('存储', style: textTheme.titleMedium),
+        const SizedBox(height: StudyFlowTokens.space8),
         Text(
           durable
               ? '学习数据写在本机快照文件里。主题、提醒开关和设备标识不进备份，也不会同步。'
               : '这次运行的学习数据只在内存里。主题、提醒开关和设备标识不进备份。',
+          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
         ),
-        const SizedBox(height: StudyFlowTokens.space16),
-        Text('备份与恢复', style: Theme.of(context).textTheme.titleMedium),
-        const Text('备份是明文压缩包，不包含本机的主题和提醒开关。'),
-        FilledButton(
-          key: const Key('export-backup'),
-          onPressed: () => _export(context, ref),
-          child: const Text('导出备份'),
+        const SizedBox(height: StudyFlowTokens.space24),
+        Text('备份与恢复', style: textTheme.titleMedium),
+        const SizedBox(height: StudyFlowTokens.space8),
+        Text(
+          '备份是明文压缩包，不包含本机的主题和提醒开关。',
+          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
         ),
-        FilledButton.tonal(
-          key: const Key('import-backup'),
-          onPressed: () => _import(context, ref),
-          child: const Text('从备份恢复'),
+        const SizedBox(height: StudyFlowTokens.space12),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const Key('export-backup'),
+            onPressed: () => _export(context, ref),
+            icon: const Icon(Icons.upload_outlined, size: 20),
+            label: const Text('导出备份'),
+          ),
         ),
-        const SizedBox(height: StudyFlowTokens.space16),
-        Text('数据', style: Theme.of(context).textTheme.titleMedium),
-        const Text('清空只影响这台设备，不会删除其他设备上的副本。'),
-        TextButton(
-          key: const Key('clear-data'),
-          onPressed: () => _clear(context, ref),
-          child: const Text('清空本地数据'),
+        const SizedBox(height: StudyFlowTokens.space8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const Key('import-backup'),
+            onPressed: () => _import(context, ref),
+            icon: const Icon(Icons.download_outlined, size: 20),
+            label: const Text('从备份恢复'),
+          ),
+        ),
+        const SizedBox(height: StudyFlowTokens.space24),
+        Text('数据', style: textTheme.titleMedium),
+        const SizedBox(height: StudyFlowTokens.space8),
+        Text(
+          '清空只影响这台设备，不会删除其他设备上的副本。',
+          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
+        ),
+        const SizedBox(height: StudyFlowTokens.space8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('clear-data'),
+            onPressed: () => _clear(context, ref),
+            style: TextButton.styleFrom(foregroundColor: colors.danger),
+            icon: const Icon(Icons.delete_outline, size: 20),
+            label: const Text('清空本地数据'),
+          ),
         ),
       ],
     );

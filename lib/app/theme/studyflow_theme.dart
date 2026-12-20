@@ -80,6 +80,26 @@ abstract final class StudyFlowTheme {
           shape: shape,
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, StudyFlowTokens.buttonHeight),
+          shape: shape,
+          side: BorderSide(color: colors.border),
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(
+          selectedBackgroundColor: colors.brandSoft,
+          selectedForegroundColor: colors.textPrimary,
+          foregroundColor: colors.textSecondary,
+          side: BorderSide(color: colors.border),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: colors.border,
+        thickness: 0.5,
+        space: 1,
+      ),
     );
   }
 

@@ -38,23 +38,42 @@ class PlansPage extends ConsumerWidget {
               ),
               children: [
                 Text('学习目标', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: StudyFlowTokens.space12),
                 if (plans.goals.isEmpty)
-                  const FeaturePlaceholder(
-                    title: '还没有学习计划',
-                    reason: '长期目标会列在这里。名称就够了。',
-                    nextStep: '下一步：新建一个学习目标。',
+                  FeaturePlaceholder(
+                    icon: Icons.flag_outlined,
+                    title: '还没有学习目标',
+                    reason: '先写下想长期投入的方向，再把任务关联到目标。',
+                    actionLabel: '新建学习目标',
+                    actionKey: const Key('empty-add-goal'),
+                    onAction: () => _showGoalForm(context, ref),
                   )
                 else
-                  for (final goal in plans.goals)
-                    ListTile(
-                      title: Text(goal.title),
-                      subtitle: Text('本周 ${goal.weeklyMinutes} 分钟'),
-                      onTap: () => context.push(goalDetailPath(goal.goalId)),
+                  for (final goal in plans.goals) ...[
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.flag_outlined),
+                        title: Text(goal.title),
+                        subtitle: Text('本周 ${goal.weeklyMinutes} 分钟'),
+                        trailing: const Icon(Icons.chevron_right, size: 20),
+                        onTap: () => context.push(goalDetailPath(goal.goalId)),
+                      ),
                     ),
+                    const SizedBox(height: StudyFlowTokens.space8),
+                  ],
                 const SizedBox(height: StudyFlowTokens.space16),
-                _Group(title: '今日', rows: plans.today),
-                _Group(title: '未来', rows: plans.upcoming),
-                _Group(title: '已完成', rows: plans.completed),
+                if (plans.today.isEmpty &&
+                    plans.upcoming.isEmpty &&
+                    plans.completed.isEmpty)
+                  Text(
+                    '还没有任务，可在「今日」页添加。',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else ...[
+                  _Group(title: '今日', rows: plans.today),
+                  _Group(title: '未来', rows: plans.upcoming),
+                  _Group(title: '已完成', rows: plans.completed),
+                ],
               ],
             ),
             Positioned(
@@ -82,24 +101,35 @@ class _Group extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        if (rows.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: StudyFlowTokens.space12),
-            child: Text('没有任务'),
-          )
-        else
-          for (final row in rows)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(row.task.title),
-              subtitle: Text(row.task.plannedDate.toJson()),
-              onTap: () => showTaskForm(context, ref, existing: row.task),
+    if (rows.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: StudyFlowTokens.space16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: StudyFlowTokens.space8),
+          Card(
+            child: Column(
+              children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0)
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                  ListTile(
+                    title: Text(rows[i].task.title),
+                    subtitle: Text(rows[i].task.plannedDate.toJson()),
+                    trailing: const Icon(Icons.chevron_right, size: 20),
+                    onTap: () =>
+                        showTaskForm(context, ref, existing: rows[i].task),
+                  ),
+                ],
+              ],
             ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }

@@ -2,52 +2,72 @@ import 'package:material_ui/material_ui.dart';
 import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 
-/// Explains an empty area and names one next step.
+/// Explains an empty area and offers an optional next action.
 class FeaturePlaceholder extends StatelessWidget {
   const FeaturePlaceholder({
     required this.title,
     required this.reason,
-    required this.nextStep,
+    this.icon,
+    this.actionLabel,
+    this.onAction,
+    this.actionKey,
     super.key,
   });
 
   final String title;
   final String reason;
-  final String nextStep;
+  final IconData? icon;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final Key? actionKey;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.studyColors;
     final textTheme = Theme.of(context).textTheme;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: StudyFlowTokens.contentMaxWidth,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(StudyFlowTokens.space16),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(StudyFlowTokens.space24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: textTheme.titleMedium),
-                  const SizedBox(height: StudyFlowTokens.space8),
-                  Text(
-                    reason,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.textSecondary,
-                    ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(StudyFlowTokens.space20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.brandSoft,
+                  borderRadius: BorderRadius.circular(
+                    StudyFlowTokens.radiusControl,
                   ),
-                  const SizedBox(height: StudyFlowTokens.space16),
-                  Text(nextStep, style: textTheme.bodyMedium),
-                ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(StudyFlowTokens.space8),
+                  child: Icon(icon, size: 22, color: colors.brand),
+                ),
+              ),
+              const SizedBox(height: StudyFlowTokens.space12),
+            ],
+            Text(title, style: textTheme.titleMedium),
+            const SizedBox(height: StudyFlowTokens.space8),
+            Text(
+              reason,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.textSecondary,
               ),
             ),
-          ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: StudyFlowTokens.space16),
+              OutlinedButton(
+                key: actionKey,
+                onPressed: onAction,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.brand,
+                  side: BorderSide(color: colors.brand),
+                ),
+                child: Text(actionLabel!),
+              ),
+            ],
+          ],
         ),
       ),
     );

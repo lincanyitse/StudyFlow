@@ -24,7 +24,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(AppSection.plans.pageKey), findsOneWidget);
-    expect(find.text('还没有学习计划'), findsOneWidget);
+    expect(find.text('还没有学习目标'), findsOneWidget);
   });
 
   testWidgets('tablet keeps the six sections in a narrow sidebar', (
@@ -53,6 +53,7 @@ void main() {
       expect(find.byKey(section.navKey), visible);
     }
     expect(find.byKey(AppSection.moreNavKey), findsOneWidget);
+    expect(find.text('本机运行正常'), findsNothing);
 
     await tester.tap(find.byKey(AppSection.moreNavKey));
     await tester.pumpAndSettle();
@@ -65,6 +66,7 @@ void main() {
 
     expect(find.byKey(AppSection.settings.pageKey), findsOneWidget);
     expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
+    expect(find.byKey(AppSection.syncStatusKey), findsOneWidget);
   });
 }
 

@@ -61,6 +61,9 @@ pubspec_overrides.yaml
 Thumbs.db
 Desktop.ini
 
+# Local scratch and screenshots
+/tmp/
+
 # Signing keys, provisioning profiles, and service config
 *.keystore
 *.jks

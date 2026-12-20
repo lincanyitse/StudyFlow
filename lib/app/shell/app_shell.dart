@@ -7,6 +7,7 @@ import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/widgets/sync_status_chip.dart';
 import 'package:studyflow/app/widgets/theme_mode_button.dart';
+import 'package:studyflow/application/services/sync_status.dart';
 
 /// Adaptive frame: sidebar at tablet and desktop, bottom bar on a phone.
 class AppShell extends ConsumerWidget {
@@ -30,8 +31,14 @@ class AppShell extends ConsumerWidget {
             ?sidebar,
             Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _Header(section: section, layout: layout),
+                  _Header(
+                    section: section,
+                    layout: layout,
+                    onOpenSettings: () =>
+                        navigationShell.goBranch(AppSection.settings.index),
+                  ),
                   Expanded(child: navigationShell),
                 ],
               ),
@@ -51,30 +58,61 @@ class AppShell extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.section, required this.layout});
+  const _Header({
+    required this.section,
+    required this.layout,
+    required this.onOpenSettings,
+  });
 
   final AppSection section;
   final StudyFlowLayout layout;
+  final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.studyColors;
     final status = ref.watch(syncStatusProvider);
     final mobile = layout == StudyFlowLayout.mobile;
+    if (mobile) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.bg,
+          border: Border(bottom: BorderSide(color: colors.border)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: StudyFlowTokens.space16,
+          ),
+          child: SizedBox(
+            height: 56,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    section.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                ),
+                if (status == SyncStatus.needsAttention)
+                  IconButton(
+                    key: AppSection.syncStatusKey,
+                    tooltip: status.label,
+                    onPressed: onOpenSettings,
+                    icon: Icon(Icons.error_outline, color: colors.danger),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final title = Text(
       section.title,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleLarge,
-    );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: SyncStatusChip(key: AppSection.syncStatusKey, status: status),
-        ),
-        const ThemeModeButton(),
-      ],
+      style: Theme.of(context).textTheme.headlineMedium,
     );
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -86,18 +124,14 @@ class _Header extends ConsumerWidget {
           horizontal: StudyFlowTokens.space16,
           vertical: StudyFlowTokens.space12,
         ),
-        child: mobile
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [title, actions],
-              )
-            : Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: StudyFlowTokens.space12),
-                  actions,
-                ],
-              ),
+        child: Row(
+          children: [
+            Expanded(child: title),
+            const SizedBox(width: StudyFlowTokens.space12),
+            SyncStatusChip(key: AppSection.syncStatusKey, status: status),
+            const ThemeModeButton(),
+          ],
+        ),
       ),
     );
   }
@@ -192,7 +226,7 @@ class _MobileBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: StudyFlowTokens.mobileBarHeight,
+          height: 68,
           child: Row(
             children: [
               for (final section in primary)
@@ -203,6 +237,7 @@ class _MobileBar extends StatelessWidget {
                     label: section.label,
                     selected: section == current,
                     narrow: true,
+                    inBottomBar: true,
                     onPressed: () => onSelect(section),
                   ),
                 ),
@@ -213,6 +248,7 @@ class _MobileBar extends StatelessWidget {
                   label: '更多',
                   selected: moreSelected,
                   narrow: true,
+                  inBottomBar: true,
                   onPressed: () => _openSheet(context),
                 ),
               ),
@@ -260,6 +296,7 @@ class _SectionButton extends StatelessWidget {
     required this.selected,
     required this.narrow,
     required this.onPressed,
+    this.inBottomBar = false,
   });
 
   final Key buttonKey;
@@ -267,6 +304,7 @@ class _SectionButton extends StatelessWidget {
   final String label;
   final bool selected;
   final bool narrow;
+  final bool inBottomBar;
   final VoidCallback onPressed;
 
   @override
@@ -277,12 +315,20 @@ class _SectionButton extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: foreground,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-      ),
+      style:
+          (inBottomBar
+                  ? Theme.of(context).textTheme.bodySmall
+                  : Theme.of(context).textTheme.bodyMedium)
+              ?.copyWith(
+                color: foreground,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              ),
     );
-    final iconWidget = Icon(icon, color: foreground);
+    final iconWidget = Icon(
+      icon,
+      size: inBottomBar ? 22 : 24,
+      color: inBottomBar && selected ? colors.brand : foreground,
+    );
 
     return Semantics(
       selected: selected,
@@ -298,18 +344,39 @@ class _SectionButton extends StatelessWidget {
                 : Colors.transparent,
             minimumSize: const Size(0, StudyFlowTokens.buttonHeight),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: EdgeInsets.symmetric(
-              horizontal: narrow
-                  ? StudyFlowTokens.space4
-                  : StudyFlowTokens.space12,
-              vertical: narrow ? 0 : StudyFlowTokens.space8,
-            ),
+            padding: inBottomBar
+                ? EdgeInsets.zero
+                : EdgeInsets.symmetric(
+                    horizontal: narrow
+                        ? StudyFlowTokens.space4
+                        : StudyFlowTokens.space12,
+                    vertical: narrow ? 0 : StudyFlowTokens.space8,
+                  ),
           ),
           child: narrow
               ? Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    iconWidget,
+                    if (inBottomBar)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? colors.brandSoft
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            StudyFlowTokens.radiusControl,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: StudyFlowTokens.space12,
+                            vertical: 2,
+                          ),
+                          child: iconWidget,
+                        ),
+                      )
+                    else
+                      iconWidget,
                     const SizedBox(height: StudyFlowTokens.space4),
                     labelWidget,
                   ],
