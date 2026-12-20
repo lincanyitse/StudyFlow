@@ -1,5 +1,9 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
+# CMP0091 must be NEW before project() so /MD is not baked into CMAKE_CXX_FLAGS.
+if(POLICY CMP0091)
+  cmake_policy(SET CMP0091 NEW)
+endif()
 project(studyflow LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
