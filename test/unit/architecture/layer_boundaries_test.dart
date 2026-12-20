@@ -24,6 +24,8 @@ void main() {
     ('package:path_provider/', 'lib/app/bootstrap/'),
     ('package:share_plus/', 'lib/platform/backup/'),
     ('package:file_picker/', 'lib/platform/backup/'),
+    ('package:tray_manager/', 'lib/platform/tray/'),
+    ('package:window_manager/', 'lib/platform/tray/'),
   ]) {
     test('$prefix stays inside $allowedDir', () {
       final offenders = [
@@ -80,7 +82,9 @@ void main() {
 bool _isUnder(String path, String directory) {
   final normalized = path.replaceAll('\\', '/');
   final dir = directory.replaceAll('\\', '/').replaceAll(RegExp(r'/$'), '');
-  return normalized.contains('/$dir/') || normalized.endsWith('/$dir');
+  return normalized == dir ||
+      normalized.startsWith('$dir/') ||
+      normalized.contains('/$dir/');
 }
 
 bool _isFlutterUi(String uri) {

@@ -177,6 +177,40 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  windows:
+    name: Windows companion build
+    runs-on: windows-latest
+    needs: quality
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package Windows release
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath studyflow-windows-x64.zip
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: studyflow-windows-x64
+          path: studyflow-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
   release:
     name: GitHub Release
     runs-on: ubuntu-latest

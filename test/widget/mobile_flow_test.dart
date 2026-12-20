@@ -21,7 +21,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('empty-add-task')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
+    expect(find.textContaining('授权系统通知后可在后台送达'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('task-title')), '精听');
     await tester.tap(find.byKey(const Key('save-task')));
     await tester.pumpAndSettle();
@@ -68,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(AppSection.settings.navKey));
     await tester.pumpAndSettle();
-    expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
+    expect(find.text('提醒总开关'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('export-backup')));
     await tester.tap(find.byKey(const Key('export-backup')));
     await tester.pumpAndSettle();
@@ -181,6 +181,7 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        companionModeProvider.overrideWithValue(false),
         clockProvider.overrideWithValue(
           clock ?? FixedClock(DateTime.utc(2026, 12, 18, 1)),
         ),

@@ -21,11 +21,11 @@
 | 应用 ID | `cn.lincanyitse.studyflow`（Android / iOS / macOS / Linux 统一） |
 | 平台工程 | Android、iOS、Windows、macOS、Linux。没有 Web |
 
-这次没有引入 `ditto_live`、`flutter_local_notifications`、`path_provider`、`share_plus` 或 `file_picker`。后三个要等 Windows 开发者模式开启，否则 `flutter pub get` 会因为符号链接失败。
+这次引入了 `flutter_local_notifications`（Windows / Android 系统通知）、`tray_manager 0.5.2` 与 `window_manager 0.5.1`（Windows 托盘与关窗最小化）。没有引入 `ditto_live`、`path_provider`、`share_plus` 或 `file_picker`。在 Windows 上增删原生插件后，若未开启系统「开发人员模式」，需在管理员终端执行一次 `flutter pub get` 创建插件符号链接。
 
 学习数据写在本机 JSON 快照里。Windows 目录是 `%LOCALAPPDATA%\StudyFlow`，也可用环境变量 `STUDYFLOW_DATA_DIR` 指定。主题、提醒总开关和 deviceId 存在同目录的 `settings.json`，不进快照、备份或同步。主文件读失败时依次尝试完整的 `.tmp` 和 `.bak`；都读不出时不改文件，并进入单独的错误页。
 
-今日、计划、复习、知识库和设置已经接到这些数据。统计仍是占位。提醒时间可以保存，系统通知还没有接入，关闭应用后不会响铃。同步状态固定为「本机运行正常」。备份导出写到数据目录的 `backups/`，系统文件选择器还没有接入。Android 自动备份和 iOS 设备备份仍使用系统默认，应用数据是沙盒内的明文文件。
+今日、计划（列表 / 本周日历）、复习、知识库和设置已经接到这些数据，统计仍是占位。提醒由 `ReminderCoordinator` 统一排程：应用运行时弹出提醒条；Windows 通过 Toast 通知、Android 通过 `inexactAllowWhileIdle`（免精确闹钟权限）在后台送达，未授权或被拒绝时回退为应用内提醒。Windows 启动后是小窗口伴侣端（日历 / 提醒 / 设置），点关闭按钮最小化到右下角托盘，从托盘菜单「退出 StudyFlow」才会结束进程。同步状态固定为「本机运行正常」。备份导出写到数据目录的 `backups/`，系统文件选择器还没有接入。Android 自动备份和 iOS 设备备份仍使用系统默认，应用数据是沙盒内的明文文件。
 
 ## 本机命令
 
@@ -56,15 +56,15 @@ flutter test
 ```text
 lib/
 ├── app/            启动、路由、主题、外壳、依赖注入
-├── application/    用例、读模型、提醒计划、同步接缝
+├── application/    用例、读模型（含周日历）、提醒协调器/排程、同步接缝
 ├── core/           结果、时间、ID、JSON、平台能力表
 ├── data/           仓储、内存实现、投影、备份。Ditto 只能进入 data/ditto
 ├── domain/         实体、复习算法。不依赖 Flutter
-├── features/       今日、计划、复习、知识库、设置。统计仍是占位
-└── platform/       本机备份目录。通知插件只能进入 platform/notifications
+├── features/       今日、计划（含周日历）、复习、知识库、设置、Windows 伴侣窗口。统计仍是占位
+└── platform/       本机备份目录、系统通知（notifications）、Windows 托盘（tray）
 ```
 
-带 `.gitkeep` 的目录还没有实现，主要是 Ditto 适配器和系统通知适配器。
+带 `.gitkeep` 的目录还没有实现，主要是 Ditto 适配器。
 
 ## 分层约束
 
@@ -72,9 +72,10 @@ lib/
 
 - `package:ditto_live/` 只能出现在 `lib/data/ditto/`。
 - `package:flutter_local_notifications/` 只能出现在 `lib/platform/notifications/`。
+- `package:tray_manager/` 与 `package:window_manager/` 只能出现在 `lib/platform/tray/`。
 - `lib/core/`、`lib/domain/`、`lib/application/`、`lib/data/`（`data/ditto` 除外）不能依赖 Flutter、Riverpod、go_router、`lib/app`、`lib/features` 或 `lib/platform`。
 
-页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取。`flutter test` 里的界面测试改用内存仓储，不写 `%LOCALAPPDATA%`。
+页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取，提醒通过 `ReminderCoordinator` 调度。`flutter test` 里的界面测试改用内存仓储与进程内提醒调度器，不写 `%LOCALAPPDATA%`。
 
 另外三条 import 边界已经写进同一个测试，当前还没有对应依赖：
 
@@ -85,24 +86,25 @@ lib/
 
 | 平台 | 工程 | 构建与启动 |
 |---|---|---|
-| Android | 已生成 | 未验证 |
-| iOS | 已生成 | 未验证 |
-| Windows | 已生成 | 未验证 |
+| Android | 已生成 | GitHub Actions 正式签名 AAB + 分架构 APK 通过；Pixel 7 真机安装验证 |
+| iOS | 已生成 | GitHub Actions 未签名编译通过；未在模拟器或真机运行 |
+| Windows | 已生成 | GitHub Actions `windows-latest` 编译；本机尚未运行 |
 | macOS | 已生成 | 未验证 |
 | Linux | 已生成 | 未验证 |
 
-本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`。五个平台都还没有在本机编译。生成工程不等于 POC-01 通过。
+本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`（72 项）。生成工程不等于 POC-01 通过。
 
 ## 持续集成与打包
 
-`.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR、推送 `v*` 标签或手动触发时运行，拆成四个任务：
+`.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR、推送 `v*` 标签或手动触发时运行，拆成五个任务：
 
 1. `quality`（`ubuntu-latest`）：固定 Flutter 3.50.3 stable，依次执行 `flutter pub get`、`dart format --output=none --set-exit-if-changed .`、`flutter analyze`、`flutter test`。
 2. `android`（`ubuntu-latest`，依赖 `quality` 通过）：使用 Temurin JDK 17 与 Flutter 3.50.3 构建正式包，上传两个产物（均保留 14 天）：
    - `studyflow-android-aab`（`app-release.aab`）：上传 Google Play / 支持 AAB 的分发渠道，商店按设备自动下发对应拆分。
    - `studyflow-android-apks`：按 ABI 拆分的侧载安装包（`app-arm64-v8a-release.apk`、`app-armeabi-v7a-release.apk`、`app-x86_64-release.apk`）。现代手机/平板选 `arm64-v8a`，老旧 32 位 ARM 设备选 `armeabi-v7a`，64 位 Intel/AMD 设备与模拟器选 `x86_64`（Flutter release 不支持 32 位 `x86`）。
 3. `ios`（`macos-latest`，依赖 `quality` 通过）：执行 `flutter build ios --release --no-codesign`，用 `ditto` 将 `build/ios/iphoneos/Runner.app` 打包为 `studyflow-ios-unsigned.zip` 上传。该产物未签名，只能用于编译验证，不能安装到真机或上传 App Store Connect；正式分发需要另行配置 Apple 开发者证书与描述文件。
-4. `release`（`ubuntu-latest`，依赖 `quality` 与 `android` 通过，仅在推送 `v*` 标签时运行）：校验标签版本与 `pubspec.yaml` 一致后，自动创建 GitHub Release 并附上 AAB 与三个分架构 APK，同时生成自动发布说明。
+4. `windows`（`windows-latest`，依赖 `quality` 通过）：执行 `flutter build windows --release`，将 `build/windows/x64/runner/Release` 压缩为 `studyflow-windows-x64.zip` 上传。解压后运行其中的 `studyflow.exe` 即可使用（需保留同目录的 DLL 与 `data/`，不要只单独拷贝 exe）。
+5. `release`（`ubuntu-latest`，依赖 `quality` 与 `android` 通过，仅在推送 `v*` 标签时运行）：校验标签版本与 `pubspec.yaml` 一致后，自动创建 GitHub Release 并附上 AAB 与三个分架构 APK，同时生成自动发布说明。
 
 **Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 36`，NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
 
@@ -139,7 +141,7 @@ lib/
 
 ## 这次明确不做
 
-Ditto 初始化、系统通知、托盘和桌面壳、应用图标、iOS 正式签名与各应用商店上架，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 真机运行，以及系统分享和文件选择，都还没有验证。
+Ditto 初始化与 P2P 同步、应用图标重绘、iOS 正式签名与各应用商店上架、macOS / Linux 托盘，以及 Web。统计图表、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、Windows 伴侣端真机运行、iOS / Android 系统通知真机后台送达，以及系统分享和文件选择，都还没有验证。
 
 ## 许可证
 

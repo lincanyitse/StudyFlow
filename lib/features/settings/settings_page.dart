@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studyflow/app/bootstrap/providers.dart';
@@ -7,11 +5,10 @@ import 'package:studyflow/app/shell/app_section.dart';
 import 'package:studyflow/app/theme/studyflow_colors.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/theme/theme_mode_controller.dart';
-import 'package:studyflow/app/widgets/confirm_dialog.dart';
+import 'package:studyflow/application/services/reminder_planner.dart';
 import 'package:studyflow/application/services/sync_status.dart';
-import 'package:studyflow/core/result/result.dart';
-import 'package:studyflow/core/time/zone_id.dart';
-import 'package:studyflow/data/backup/backup_archive.dart';
+import 'package:studyflow/features/settings/backup_section.dart';
+import 'package:studyflow/features/shared/upcoming_reminders.dart';
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
@@ -40,9 +37,10 @@ class SettingsPage extends ConsumerWidget {
             ref.read(localSettingsProvider.notifier).setRemindersEnabled(value);
           },
           title: const Text('提醒总开关'),
-          subtitle: const Text('应用运行时会弹出提醒；系统定时通知尚未接入，关闭应用后不会响铃。'),
+          subtitle: const Text('应用运行时弹出提醒；授权系统通知后可在后台送达（受系统省电策略影响）。'),
         ),
-        _UpcomingReminders(enabled: reminders),
+        const SystemNotificationPermissionTile(),
+        UpcomingRemindersList(enabled: reminders),
         const SizedBox(height: StudyFlowTokens.space24),
         Text('外观', style: textTheme.titleMedium),
         const SizedBox(height: StudyFlowTokens.space8),
@@ -88,180 +86,43 @@ class SettingsPage extends ConsumerWidget {
           style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: StudyFlowTokens.space24),
-        Text('备份与恢复', style: textTheme.titleMedium),
-        const SizedBox(height: StudyFlowTokens.space8),
-        Text(
-          '备份是明文压缩包，不包含本机的主题和提醒开关。',
-          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: StudyFlowTokens.space12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            key: const Key('export-backup'),
-            onPressed: () => _export(context, ref),
-            icon: const Icon(Icons.upload_outlined, size: 20),
-            label: const Text('导出备份'),
-          ),
-        ),
-        const SizedBox(height: StudyFlowTokens.space8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const Key('import-backup'),
-            onPressed: () => _import(context, ref),
-            icon: const Icon(Icons.download_outlined, size: 20),
-            label: const Text('从备份恢复'),
-          ),
-        ),
-        const SizedBox(height: StudyFlowTokens.space24),
-        Text('数据', style: textTheme.titleMedium),
-        const SizedBox(height: StudyFlowTokens.space8),
-        Text(
-          '清空只影响这台设备，不会删除其他设备上的副本。',
-          style: textTheme.bodyMedium?.copyWith(color: colors.textSecondary),
-        ),
-        const SizedBox(height: StudyFlowTokens.space8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            key: const Key('clear-data'),
-            onPressed: () => _clear(context, ref),
-            style: TextButton.styleFrom(foregroundColor: colors.danger),
-            icon: const Icon(Icons.delete_outline, size: 20),
-            label: const Text('清空本地数据'),
-          ),
-        ),
+        const BackupSection(),
       ],
     );
   }
-
-  Future<void> _export(BuildContext context, WidgetRef ref) async {
-    final exported = await ref.read(studyActionsProvider).exportBackup();
-    if (exported case Failure(:final error)) {
-      if (context.mounted) {
-        _showMessage(context, error.message);
-      }
-      return;
-    }
-    final bytes = (exported as Success<Uint8List, dynamic>).value;
-    await ref
-        .read(backupGatewayProvider)
-        .share(bytes, filename: 'studyflow-backup.zip');
-    if (context.mounted) {
-      _showMessage(context, '备份已准备好');
-    }
-  }
-
-  Future<void> _import(BuildContext context, WidgetRef ref) async {
-    final bytes = await ref.read(backupGatewayProvider).pick();
-    if (!context.mounted) {
-      return;
-    }
-    if (bytes == null) {
-      _showMessage(context, '没有读到备份文件。系统文件选择还没有接入。');
-      return;
-    }
-    final preview = await ref.read(studyActionsProvider).inspectBackup(bytes);
-    if (!context.mounted) {
-      return;
-    }
-    if (preview case Failure()) {
-      _showMessage(context, '这份备份无法读取');
-      return;
-    }
-    final info = (preview as Success<RestorePreview, dynamic>).value;
-    final confirmed = await showConfirmDialog(
-      context: context,
-      title: '恢复备份',
-      content:
-          '来源设备 ${info.createdByDeviceId}，时间 ${info.createdAt.toIso8601String()}，版本 ${info.appVersion}。目标 ${info.counts['goals']}，任务 ${info.counts['tasks']}。恢复前会先保留当前数据。',
-      confirmLabel: '确认恢复',
-      confirmKey: const Key('confirm-restore'),
-    );
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-    final vault = ref.read(backupVaultProvider);
-    final result = await ref
-        .read(studyActionsProvider)
-        .restoreBackup(
-          bytes: bytes,
-          confirmed: true,
-          saveCurrent: (current) =>
-              vault.keep(current, label: 'before-restore'),
-        );
-    if (!context.mounted) {
-      return;
-    }
-    _showMessage(context, result is Failure ? '恢复没有完成' : '已恢复备份');
-  }
-
-  Future<void> _clear(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showConfirmDialog(
-      context: context,
-      title: '清空本地数据',
-      content: '这只会清空这台设备上的学习数据，不影响其他设备的副本。',
-      confirmLabel: '清空',
-      confirmKey: const Key('confirm-clear'),
-    );
-    if (confirmed != true) {
-      return;
-    }
-    await ref.read(studyActionsProvider).clearLocalData(confirmed: true);
-  }
-
-  void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
 }
 
-class _UpcomingReminders extends ConsumerWidget {
-  const _UpcomingReminders({required this.enabled});
-
-  final bool enabled;
+class SystemNotificationPermissionTile extends ConsumerWidget {
+  const SystemNotificationPermissionTile({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final textTheme = Theme.of(context).textTheme;
-    if (!enabled) {
-      return const SizedBox.shrink();
-    }
-    final upcoming = ref.watch(upcomingRemindersProvider).take(5).toList();
-    final tasks = {
-      for (final task in ref.watch(studyRepositoryProvider).read().tasks)
-        task.id: task,
+    final capabilities = ref.watch(reminderCapabilitiesProvider);
+    final permission = capabilities.asData?.value.permission;
+    final (label, granted) = switch (permission) {
+      PermissionState.granted => ('系统通知已授权', true),
+      PermissionState.denied => ('系统通知未授权，点击申请', false),
+      PermissionState.restricted => ('系统通知受限，请检查系统设置', false),
+      PermissionState.unsupported => ('当前平台不支持系统通知', true),
+      _ => ('检查并开启系统通知', false),
     };
-    final zone = ref.watch(zoneIdProvider);
-    if (upcoming.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: StudyFlowTokens.space8),
-        child: Text('未来 14 天暂无提醒，可在编辑任务时填写提醒时间。', style: textTheme.bodySmall),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: StudyFlowTokens.space8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('即将到来的提醒', style: textTheme.bodySmall),
-          for (final item in upcoming)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.alarm, size: 18),
-              title: Text(tasks[item.taskId]?.title ?? '学习计划'),
-              subtitle: Text(_formatReminderTime(zone, item.at)),
-            ),
-        ],
+    return ListTile(
+      key: const Key('notification-permission'),
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        granted
+            ? Icons.notifications_active_outlined
+            : Icons.notifications_off_outlined,
+        size: 20,
       ),
+      title: Text(label),
+      onTap: granted
+          ? null
+          : () async {
+              await ref.read(reminderSchedulerProvider).requestPermission();
+              await ref.read(reminderCoordinatorProvider).refresh();
+              ref.invalidate(reminderCapabilitiesProvider);
+            },
     );
   }
-}
-
-String _formatReminderTime(ZoneId zone, DateTime instant) {
-  final wall = zone.wallTime(instant);
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${two(wall.month)}-${two(wall.day)} ${two(wall.hour)}:${two(wall.minute)}';
 }

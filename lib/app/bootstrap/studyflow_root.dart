@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:studyflow/app/bootstrap/bootstrap.dart';
@@ -8,6 +10,8 @@ import 'package:studyflow/app/bootstrap/storage_problem_page.dart';
 import 'package:studyflow/app/bootstrap/studyflow_app.dart';
 import 'package:studyflow/data/repositories/local_settings_store.dart';
 import 'package:studyflow/platform/backup/directory_backup.dart';
+import 'package:studyflow/platform/notifications/local_notification_scheduler.dart';
+import 'package:studyflow/platform/tray/tray_controller.dart';
 
 class StudyFlowRoot extends StatefulWidget {
   const StudyFlowRoot({super.key});
@@ -82,14 +86,15 @@ class _StudyFlowRootState extends State<StudyFlowRoot> {
   }
 }
 
-class _ReadyScope extends StatelessWidget {
+class _ReadyScope extends ConsumerWidget {
   const _ReadyScope({required this.ready});
 
   final BootstrapReady ready;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final backups = Directory('${ready.directory.path}/backups');
+    final capabilities = ref.watch(platformCapabilitiesProvider);
     return ProviderScope(
       overrides: [
         studyRepositoryProvider.overrideWith((ref) {
@@ -104,6 +109,15 @@ class _ReadyScope extends StatelessWidget {
             initial: ready.settings,
           ),
         ),
+        if (!kIsWeb && capabilities.hasSystemScheduleQueue)
+          reminderSchedulerProvider.overrideWith((ref) {
+            final scheduler = LocalNotificationScheduler(
+              clock: ref.watch(clockProvider),
+              platform: capabilities,
+            );
+            ref.onDispose(scheduler.dispose);
+            return scheduler;
+          }),
         backupGatewayProvider.overrideWith(
           (ref) => DirectoryBackupGateway(backups),
         ),
@@ -111,7 +125,45 @@ class _ReadyScope extends StatelessWidget {
           (ref) => DirectoryBackupVault(backups),
         ),
       ],
-      child: const StudyFlowApp(),
+      child: const _TrayHost(child: StudyFlowApp()),
     );
   }
+}
+
+class _TrayHost extends ConsumerStatefulWidget {
+  const _TrayHost({required this.child});
+
+  final Widget child;
+
+  @override
+  ConsumerState<_TrayHost> createState() => _TrayHostState();
+}
+
+class _TrayHostState extends ConsumerState<_TrayHost> {
+  TrayController? _tray;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb && Platform.isWindows) {
+      _tray = TrayController(
+        repository: ref.read(studyRepositoryProvider),
+        clock: ref.read(clockProvider),
+        zone: ref.read(zoneIdProvider),
+        onReschedule: () => ref.read(reminderCoordinatorProvider).refresh(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(_tray?.start());
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_tray?.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

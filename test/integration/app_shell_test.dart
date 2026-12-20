@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:studyflow/app/bootstrap/providers.dart';
 import 'package:studyflow/app/bootstrap/studyflow_app.dart';
 import 'package:studyflow/app/shell/app_section.dart';
 import 'package:studyflow/app/theme/studyflow_tokens.dart';
@@ -65,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(AppSection.settings.pageKey), findsOneWidget);
-    expect(find.textContaining('关闭应用后不会响铃'), findsOneWidget);
+    expect(find.text('提醒总开关'), findsOneWidget);
     expect(find.byKey(AppSection.syncStatusKey), findsOneWidget);
   });
 }
@@ -75,6 +76,11 @@ Future<void> _pumpAt(WidgetTester tester, Size size) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(const ProviderScope(child: StudyFlowApp()));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [companionModeProvider.overrideWithValue(false)],
+      child: const StudyFlowApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }

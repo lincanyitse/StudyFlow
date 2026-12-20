@@ -7,6 +7,7 @@ import 'package:studyflow/application/services/backup_file_gateway.dart';
 import 'package:studyflow/application/services/in_process_reminder_scheduler.dart';
 import 'package:studyflow/application/services/reminder_coordinator.dart';
 import 'package:studyflow/application/services/reminder_expander.dart';
+import 'package:studyflow/application/services/reminder_planner.dart';
 import 'package:studyflow/application/services/sync_controller.dart';
 import 'package:studyflow/application/services/sync_status.dart';
 import 'package:studyflow/application/use_cases/study_actions.dart';
@@ -147,6 +148,16 @@ final upcomingRemindersProvider = Provider<List<ReminderOccurrence>>((ref) {
 final reminderFiresProvider = StreamProvider<ReminderOccurrence>((ref) {
   return ref.watch(reminderCoordinatorProvider).fires;
 });
+
+final reminderCapabilitiesProvider = FutureProvider<ReminderCapabilities>((
+  ref,
+) {
+  return ref.watch(reminderSchedulerProvider).getCapabilities();
+});
+
+/// Windows runs as a tray companion (calendar, reminders, settings) instead
+/// of the full six-section shell. Overridable in widget tests.
+final companionModeProvider = Provider<bool>((ref) => Platform.isWindows);
 
 final weekStartProvider = NotifierProvider<WeekStartController, LocalDate>(
   WeekStartController.new,
