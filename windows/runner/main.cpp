@@ -3,12 +3,10 @@
 #include <windows.h>
 
 #include "flutter_window.h"
-#include "flutter_window_trace.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
-  TraceBoot("wWinMain:enter");
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
@@ -18,7 +16,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  TraceBoot("wWinMain:com-initialized");
 
   flutter::DartProject project(L"data");
 
@@ -30,12 +27,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(420, 680);
-  TraceBoot("wWinMain:before-create");
   if (!window.Create(L"StudyFlow", origin, size)) {
-    TraceBoot("wWinMain:create-failed");
     return EXIT_FAILURE;
   }
-  TraceBoot("wWinMain:created");
   window.SetQuitOnClose(true);
 
   ::MSG msg;

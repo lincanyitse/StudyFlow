@@ -199,15 +199,11 @@ jobs:
       - name: Build Windows release
         run: flutter build windows --release
 
-      - name: Package Windows release
-        shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath studyflow-windows-x64.zip
-
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: studyflow-windows-x64
-          path: studyflow-windows-x64.zip
+          path: build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 14
 

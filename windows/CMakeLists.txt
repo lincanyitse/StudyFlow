@@ -10,6 +10,10 @@ set(BINARY_NAME "studyflow")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# Statically link the MSVC runtime so the portable zip runs without requiring
+# the user to install the Visual C++ Redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

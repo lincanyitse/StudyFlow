@@ -103,7 +103,7 @@ lib/
    - `studyflow-android-aab`（`app-release.aab`）：上传 Google Play / 支持 AAB 的分发渠道，商店按设备自动下发对应拆分。
    - `studyflow-android-apks`：按 ABI 拆分的侧载安装包（`app-arm64-v8a-release.apk`、`app-armeabi-v7a-release.apk`、`app-x86_64-release.apk`）。现代手机/平板选 `arm64-v8a`，老旧 32 位 ARM 设备选 `armeabi-v7a`，64 位 Intel/AMD 设备与模拟器选 `x86_64`（Flutter release 不支持 32 位 `x86`）。
 3. `ios`（`macos-latest`，依赖 `quality` 通过）：执行 `flutter build ios --release --no-codesign`，用 `ditto` 将 `build/ios/iphoneos/Runner.app` 打包为 `studyflow-ios-unsigned.zip` 上传。该产物未签名，只能用于编译验证，不能安装到真机或上传 App Store Connect；正式分发需要另行配置 Apple 开发者证书与描述文件。
-4. `windows`（`windows-latest`，依赖 `quality` 通过）：执行 `flutter build windows --release`，将 `build/windows/x64/runner/Release` 压缩为 `studyflow-windows-x64.zip` 上传。解压后运行其中的 `studyflow.exe` 即可使用（需保留同目录的 DLL 与 `data/`，不要只单独拷贝 exe）。
+4. `windows`（`windows-latest`，依赖 `quality` 通过）：执行 `flutter build windows --release`，将 `build/windows/x64/runner/Release/` 打包为 `studyflow-windows-x64.zip` 上传（已用 `/MT` 静态链接 MSVC 运行库，无需安装 Visual C++ Redistributable）。解压后运行其中的 `studyflow.exe` 即可使用（需保留同目录的 DLL 与 `data/`，不要只单独拷贝 exe）。
 5. `release`（`ubuntu-latest`，依赖 `quality` 与 `android` 通过，仅在推送 `v*` 标签时运行）：校验标签版本与 `pubspec.yaml` 一致后，自动创建 GitHub Release 并附上 AAB 与三个分架构 APK，同时生成自动发布说明。
 
 **Android 系统兼容范围**：`minSdk 24`（Android 7.0）至 `targetSdk 36`（Android 16），`compileSdk 37`（`flutter_local_notifications` 与 `androidx.core 1.19` 要求，已启用 `desugar_jdk_libs:2.1.4` 核心库脱糖），NDK `28.2.13676358`（支持 Android 15+ 的 16 KB 内存页大小）。
