@@ -64,3 +64,4 @@
 | 2026-12-19 | 移动端先做 iOS / Android 共用界面 | 今日、计划、复习、知识库和设置按手机宽度实现。统计仍是占位。Windows 仍是以后的设置窗口加托盘，macOS / Linux 未定 | 界面已接到公共层。五个平台都还没编译 |
 | 2026-12-19 | `path_provider`、`share_plus`、`file_picker` 等开发者模式开启后再加 | 本机 `AllowDevelopmentWithoutDevLicense` 仍不存在，Flutter 为这三个插件创建符号链接时 `flutter pub get` 会失败 | 插件没有加入。备份导出写到数据目录里的 `backups/`，系统文件选择还没有接入 |
 | 2026-12-19 | 不改系统级备份的默认行为 | Android 自动备份和 iOS 设备备份会带走应用数据目录。首期数据是沙盒里的明文文件 | 未设置 `allowBackup=false`。隐私说明需写明这一点 |
+| 2026-12-20 | 先加 CI 质量门禁与未签名 / debug 签名打包 | 本机没有 Android SDK 和 macOS/Xcode，把 format、analyze、test 与 Android / iOS release 编译放到 GitHub Actions。Android release 暂用 debug 签名，iOS 用 `--no-codesign` 只验证编译；`flutter build ipa --no-codesign` 会跳过 IPA 生成，所以改用 `flutter build ios --release --no-codesign` 并压缩 `Runner.app` | 已添加 `.github/workflows/ci.yml`（Flutter 3.50.3、JDK 17）。正式签名与商店发布留待后续；仓库推送远端后运行验证 |

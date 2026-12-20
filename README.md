@@ -86,8 +86,18 @@ lib/
 | macOS | 已生成 | 未验证 |
 | Linux | 已生成 | 未验证 |
 
-本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`。五个平台都还没有编译。生成工程不等于 POC-01 通过。
+本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`。五个平台都还没有在本机编译。生成工程不等于 POC-01 通过。
+
+## 持续集成与打包
+
+`.github/workflows/ci.yml` 在推送到 `main`、向 `main` 发起 PR 或手动触发时运行，拆成三个任务：
+
+1. `quality`（`ubuntu-latest`）：固定 Flutter 3.50.3 stable，依次执行 `flutter pub get`、`dart format --output=none --set-exit-if-changed .`、`flutter analyze`、`flutter test`。
+2. `android`（`ubuntu-latest`，依赖 `quality` 通过）：使用 Temurin JDK 17 与 Flutter 3.50.3 执行 `flutter build apk --release`，上传产物 `studyflow-android-apk`（`app-release.apk`）。目前 `android/app/build.gradle.kts` 仍用 debug 签名，产物可直接安装测试，但不能作为正式商店发布包。
+3. `ios`（`macos-latest`，依赖 `quality` 通过）：执行 `flutter build ios --release --no-codesign`，用 `ditto` 将 `build/ios/iphoneos/Runner.app` 打包为 `studyflow-ios-unsigned.zip` 上传。该产物未签名，只能用于编译验证，不能安装到真机或上传 App Store Connect；正式分发需要另行配置 Apple 开发者证书与描述文件。
+
+产物默认保留 14 天。仓库目前只在本地维护，推送到 GitHub 后工作流才会实际运行。
 
 ## 这次明确不做
 
-Ditto 初始化、系统通知、托盘和桌面壳、应用图标、CI，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 编译，以及系统分享和文件选择，都还没有验证。
+Ditto 初始化、系统通知、托盘和桌面壳、应用图标、发布签名与商店上架，以及 Web。统计、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、iOS / Android 真机运行，以及系统分享和文件选择，都还没有验证。
