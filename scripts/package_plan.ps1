@@ -149,7 +149,7 @@ if (-not $hasRootPlan -and -not $generatedPlan) {
 $parent = Split-Path -Parent $Output
 if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
 
-$stream = [IO.File]::Open($Output, [IO.FileMode]::CreateNew)
+$stream = [IO.File]::Open($Output, [IO.FileMode]::Create)
 try {
     $archive = New-Object IO.Compression.ZipArchive($stream, [IO.Compression.ZipArchiveMode]::Create, $false, [Text.Encoding]::UTF8)
     try {
