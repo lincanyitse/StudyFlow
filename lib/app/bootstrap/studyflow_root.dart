@@ -10,6 +10,7 @@ import 'package:studyflow/app/bootstrap/storage_problem_page.dart';
 import 'package:studyflow/app/bootstrap/studyflow_app.dart';
 import 'package:studyflow/data/repositories/local_settings_store.dart';
 import 'package:studyflow/platform/backup/directory_backup.dart';
+import 'package:studyflow/platform/backup/file_picker_gateways.dart';
 import 'package:studyflow/platform/notifications/local_notification_scheduler.dart';
 import 'package:studyflow/platform/tray/tray_controller.dart';
 
@@ -144,8 +145,14 @@ class _ReadyScope extends ConsumerWidget {
             return scheduler;
           }),
         backupGatewayProvider.overrideWith(
-          (ref) => DirectoryBackupGateway(backups),
+          (ref) => enableSystemIntegrations
+              ? FilePickerBackupGateway(DirectoryBackupGateway(backups))
+              : DirectoryBackupGateway(backups),
         ),
+        if (enableSystemIntegrations)
+          planFileGatewayProvider.overrideWith(
+            (ref) => const FilePickerPlanGateway(),
+          ),
         backupVaultProvider.overrideWith(
           (ref) => DirectoryBackupVault(backups),
         ),

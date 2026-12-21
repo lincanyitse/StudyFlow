@@ -6,6 +6,7 @@ import 'package:studyflow/app/theme/studyflow_tokens.dart';
 import 'package:studyflow/app/theme/theme_mode_controller.dart';
 import 'package:studyflow/application/services/reminder_expander.dart';
 import 'package:studyflow/application/services/read_models.dart';
+import 'package:studyflow/features/plans/plan_import_sheet.dart';
 import 'package:studyflow/features/plans/week_agenda_view.dart';
 import 'package:studyflow/features/settings/backup_section.dart';
 import 'package:studyflow/features/settings/settings_page.dart';
@@ -86,6 +87,12 @@ class _WindowsCompanionShellState extends ConsumerState<WindowsCompanionShell> {
                         ),
                       ],
                     ),
+                  ),
+                  IconButton(
+                    key: const Key('companion-import-plan'),
+                    tooltip: '导入计划',
+                    onPressed: () => showPlanImportSheet(context, ref),
+                    icon: const Icon(Icons.playlist_add),
                   ),
                   IconButton(
                     key: const Key('companion-add-task'),

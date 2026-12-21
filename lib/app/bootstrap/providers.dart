@@ -5,11 +5,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studyflow/application/services/backup_file_gateway.dart';
 import 'package:studyflow/application/services/in_process_reminder_scheduler.dart';
+import 'package:studyflow/application/services/plan_file_gateway.dart';
 import 'package:studyflow/application/services/reminder_coordinator.dart';
 import 'package:studyflow/application/services/reminder_expander.dart';
 import 'package:studyflow/application/services/reminder_planner.dart';
 import 'package:studyflow/application/services/sync_controller.dart';
 import 'package:studyflow/application/services/sync_status.dart';
+import 'package:studyflow/application/use_cases/plan_importer.dart';
 import 'package:studyflow/application/use_cases/study_actions.dart';
 import 'package:studyflow/core/ids/id_generator.dart';
 import 'package:studyflow/core/platform_capabilities/platform_capabilities.dart';
@@ -88,6 +90,14 @@ final studyActionsProvider = Provider<StudyActions>((ref) {
     zone: ref.watch(zoneIdProvider),
   );
 });
+
+final planImporterProvider = Provider<PlanImporter>((ref) {
+  return PlanImporter(actions: ref.watch(studyActionsProvider));
+});
+
+final planFileGatewayProvider = Provider<PlanFileGateway>(
+  (ref) => MemoryPlanFileGateway(),
+);
 
 final syncControllerProvider = Provider<SyncController>(
   (ref) => DisabledSyncController(),

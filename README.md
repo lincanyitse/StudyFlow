@@ -21,11 +21,11 @@
 | 应用 ID | `cn.lincanyitse.studyflow`（Android / iOS / macOS / Linux 统一） |
 | 平台工程 | Android、iOS、Windows、macOS、Linux。没有 Web |
 
-这次引入了 `flutter_local_notifications`（Windows / Android 系统通知）、`tray_manager 0.5.2` 与 `window_manager 0.5.1`（Windows 托盘与关窗最小化）。没有引入 `ditto_live`、`path_provider`、`share_plus` 或 `file_picker`。在 Windows 上增删原生插件后，若未开启系统「开发人员模式」，需在管理员终端执行一次 `flutter pub get` 创建插件符号链接。
+这次引入了 `flutter_local_notifications`（Windows / Android 系统通知）、`tray_manager 0.5.2` 与 `window_manager 0.5.1`（Windows 托盘与关窗最小化），以及 `file_picker`（系统文件选择，用于计划导入与备份恢复；Windows 端为纯 Dart FFI 实现）。没有引入 `ditto_live`、`path_provider` 或 `share_plus`。在 Windows 上增删原生插件后，若未开启系统「开发人员模式」，需在管理员终端执行一次 `flutter pub get` 创建插件符号链接（或用目录联接 `New-Item -ItemType Junction` 指向 Pub 缓存）。
 
 学习数据写在本机 JSON 快照里。Windows 目录是 `%LOCALAPPDATA%\StudyFlow`，也可用环境变量 `STUDYFLOW_DATA_DIR` 指定。主题、提醒总开关和 deviceId 存在同目录的 `settings.json`，不进快照、备份或同步。主文件读失败时依次尝试完整的 `.tmp` 和 `.bak`；都读不出时不改文件，并进入单独的错误页。
 
-今日、计划（列表 / 本周日历）、复习、知识库和设置已经接到这些数据，统计仍是占位。提醒由 `ReminderCoordinator` 统一排程：应用运行时弹出提醒条；Windows 通过 Toast 通知、Android 通过 `inexactAllowWhileIdle`（免精确闹钟权限）在后台送达，未授权或被拒绝时回退为应用内提醒。Windows 启动后是小窗口伴侣端（日历 / 提醒 / 设置），点关闭按钮最小化到右下角托盘，从托盘菜单「退出 StudyFlow」才会结束进程。同步状态固定为「本机运行正常」。备份导出写到数据目录的 `backups/`，系统文件选择器还没有接入。Android 自动备份和 iOS 设备备份仍使用系统默认，应用数据是沙盒内的明文文件。
+今日、计划（列表 / 本周日历）、复习、知识库和设置已经接到这些数据，统计仍是占位。计划页与 Windows 伴侣端支持「导入计划」：选择 `.md` / `.csv` / `.zip` 文件或粘贴文本，按文件内的 Day / 日期、时长、提醒时间生成目标、任务与单次提醒，规则见 [docs/docs/12-plan-import-spec.md](docs/docs/12-plan-import-spec.md)；可用 `scripts/package_plan.ps1` / `.sh` 把计划文件夹封装成 zip，示例模板在 `templates/plans/`。提醒由 `ReminderCoordinator` 统一排程：应用运行时弹出提醒条；Windows 通过 Toast 通知、Android 通过 `inexactAllowWhileIdle`（免精确闹钟权限）在后台送达，未授权或被拒绝时回退为应用内提醒。Windows 启动后是小窗口伴侣端（日历 / 提醒 / 设置），点关闭按钮最小化到右下角托盘，从托盘菜单「退出 StudyFlow」才会结束进程。同步状态固定为「本机运行正常」。备份导出写到数据目录的 `backups/`，「从备份恢复」通过系统文件选择器读取 zip。Android 自动备份和 iOS 设备备份仍使用系统默认，应用数据是沙盒内的明文文件。
 
 ## 本机命令
 
@@ -73,14 +73,15 @@ lib/
 - `package:ditto_live/` 只能出现在 `lib/data/ditto/`。
 - `package:flutter_local_notifications/` 只能出现在 `lib/platform/notifications/`。
 - `package:tray_manager/` 与 `package:window_manager/` 只能出现在 `lib/platform/tray/`。
+- `package:file_picker/` 只能出现在 `lib/platform/backup/`。
 - `lib/core/`、`lib/domain/`、`lib/application/`、`lib/data/`（`data/ditto` 除外）不能依赖 Flutter、Riverpod、go_router、`lib/app`、`lib/features` 或 `lib/platform`。
 
-页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取，提醒通过 `ReminderCoordinator` 调度。`flutter test` 里的界面测试改用内存仓储与进程内提醒调度器，不写 `%LOCALAPPDATA%`。
+页面不直接调用同步 SDK 或系统通知。同步状态通过 `syncStatusProvider` 读取，提醒通过 `ReminderCoordinator` 调度，计划导入在 `lib/domain/plans/plan_import.dart` 纯 Dart 解析后走 `PlanImporter` → `StudyActions`。`flutter test` 里的界面测试改用内存仓储与进程内提醒调度器，不写 `%LOCALAPPDATA%`。
 
-另外三条 import 边界已经写进同一个测试，当前还没有对应依赖：
+另外两条 import 边界已经写进同一个测试，当前还没有对应依赖：
 
 - `package:path_provider/` 只能出现在 `lib/app/bootstrap/`。
-- `package:share_plus/` 和 `package:file_picker/` 只能出现在 `lib/platform/backup/`。
+- `package:share_plus/` 只能出现在 `lib/platform/backup/`。
 
 ## 平台验证
 
@@ -88,11 +89,11 @@ lib/
 |---|---|---|
 | Android | 已生成 | GitHub Actions 正式签名 AAB + 分架构 APK 通过；Pixel 7 真机安装验证 |
 | iOS | 已生成 | GitHub Actions 未签名编译通过；未在模拟器或真机运行 |
-| Windows | 已生成 | GitHub Actions `windows-latest` 编译；本机尚未运行 |
+| Windows | 已生成 | GitHub Actions `windows-latest` 编译；本机 Windows 11（175% DPI）已验证启动、托盘驻留与退出 |
 | macOS | 已生成 | 未验证 |
 | Linux | 已生成 | 未验证 |
 
-本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`（72 项）。生成工程不等于 POC-01 通过。
+本机已经跑过的是 `dart format`、`flutter analyze` 和 `flutter test`（91 项）。生成工程不等于 POC-01 通过。
 
 ## 持续集成与打包
 
@@ -141,7 +142,7 @@ lib/
 
 ## 这次明确不做
 
-Ditto 初始化与 P2P 同步、应用图标重绘、iOS 正式签名与各应用商店上架、macOS / Linux 托盘，以及 Web。统计图表、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、Windows 伴侣端真机运行、iOS / Android 系统通知真机后台送达，以及系统分享和文件选择，都还没有验证。
+Ditto 初始化与 P2P 同步、应用图标重绘、iOS 正式签名与各应用商店上架、macOS / Linux 托盘，以及 Web。统计图表、自动时区、番茄钟、Markdown / 媒体卡片和卡片导入也不在这次。真机强杀后的持久化、Android 端系统通知后台送达与计划文件导入，以及系统分享（`share_plus`），仍待真机验证。
 
 ## 许可证
 

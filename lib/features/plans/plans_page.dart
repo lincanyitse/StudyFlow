@@ -9,6 +9,7 @@ import 'package:studyflow/app/widgets/adaptive_form_sheet.dart';
 import 'package:studyflow/app/widgets/feature_placeholder.dart';
 import 'package:studyflow/application/services/read_models.dart';
 import 'package:studyflow/core/result/result.dart';
+import 'package:studyflow/features/plans/plan_import_sheet.dart';
 import 'package:studyflow/features/plans/week_agenda_view.dart';
 import 'package:studyflow/features/shared/task_form.dart';
 
@@ -53,6 +54,12 @@ class _PlansPageState extends ConsumerState<PlansPage> {
                         _weekView ? '本周安排' : '学习目标',
                         style: textTheme.titleMedium,
                       ),
+                    ),
+                    IconButton(
+                      key: const Key('import-plan'),
+                      tooltip: '导入计划',
+                      onPressed: () => showPlanImportSheet(context, ref),
+                      icon: const Icon(Icons.playlist_add),
                     ),
                     SegmentedButton<bool>(
                       key: const Key('plans-view-toggle'),
